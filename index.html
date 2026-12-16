@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto Nova Era 2026 — Cruzamento de Dados Actionpay</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+:root{--azul:#1f3a5f;--azul2:#2d5a8c;--fundo:#f3f6fa;--borda:#d7dee8;--texto:#1d2733;--sub:#5b6775;
+--verde:#c6efce;--amarelo:#ffeb9c;--vermelho:#ffc7ce;--azulc:#ddebf7;--cinza:#e4e8ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);font-size:15px}
+header{background:var(--azul);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;letter-spacing:.5px}
+header small{opacity:.8;display:block;font-size:13px;font-weight:400;letter-spacing:0}
+header .inicio{margin-left:auto;background:#fff;color:var(--azul)}
+main{max-width:1200px;margin:0 auto;padding:20px}
+h2{margin:0 0 10px;font-size:20px;color:var(--azul)}
+h3{margin:14px 0 8px;font-size:16px;color:var(--azul)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:18px}
+.mt{margin-top:16px}
+button.opt{display:block;width:100%;text-align:left;background:#fff;color:var(--texto);border:1px solid var(--borda);border-radius:10px;padding:20px;cursor:pointer}
+button.opt:hover{border-color:var(--azul2);box-shadow:0 3px 10px rgba(0,0,0,.08)}
+button.opt h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center}
+button.opt p{margin:0;color:var(--sub);font-size:13px}
+.n{font-size:13px;color:#fff;background:var(--azul);border-radius:50%;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;margin-right:10px}
+button{background:var(--azul2);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button.sec{background:#fff;color:var(--azul);border:1px solid var(--azul2)}
+button.perigo{background:#b3261e}
+button.mini{padding:3px 8px;font-size:12px}
+input,select{font:inherit;padding:8px;border:1px solid var(--borda);border-radius:6px;background:#fff;color:var(--texto)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.help{color:var(--sub);font-size:13px;margin:4px 0 10px}
+.tw{overflow:auto;max-height:560px;border:1px solid var(--borda);border-radius:8px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th{background:var(--azul);color:#fff;text-align:left;padding:7px 8px;position:sticky;top:0;white-space:nowrap;z-index:1}
+td{border-bottom:1px solid #e6ebf1;padding:6px 8px;vertical-align:top}
+td.num{text-align:right;white-space:nowrap}
+tr.ok td{background:var(--verde)} tr.warn td{background:var(--amarelo)} tr.bad td{background:var(--vermelho)}
+tr.none td{background:var(--azulc)} tr.total td{background:var(--cinza);font-weight:600} tr.grand td{background:#c9d3df;font-weight:700}
+.msg{padding:10px 14px;border-radius:8px;margin:10px 0}
+.msg.ok{background:#e3f5e6;border:1px solid #9fd5a8}
+.msg.aviso{background:#fff6dc;border:1px solid #f0d27a}
+.msg.erro{background:#fde7e7;border:1px solid #eba6a6}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.maps label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.chip{display:inline-flex;gap:4px;align-items:center;background:#eef3f9;border:1px solid var(--borda);border-radius:16px;padding:4px 6px 4px 12px;margin:3px}
+.chip button{padding:1px 6px;background:none;color:#555;font-size:13px}
+.legend span{display:inline-block;padding:3px 8px;border-radius:4px;margin:2px 6px 2px 0;font-size:12px;border:1px solid #ccd}
+.tag{font-size:13px;padding:4px 10px;border-radius:14px;background:#eef3f9}
+.tag.sim{background:#e3f5e6} .tag.nao{background:#fde7e7}
+.res{display:block;width:100%;text-align:left;background:#fff;color:var(--texto);border:1px solid var(--borda);margin-top:6px}
+.res:hover{background:#eef3f9}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.kv div{background:#f6f8fb;border-radius:8px;padding:10px}
+.kv b{display:block;font-size:12px;color:var(--sub);font-weight:600;margin-bottom:3px}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:20px}
+footer a{color:var(--azul2);cursor:pointer;margin:0 8px;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>PROJETO NOVA ERA 2026<small>Cruzamento de Dados — Afiliados Actionpay</small></h1></div>
+  <button class="inicio" onclick="go('home')">⌂ Início</button>
+</header>
+<main id="app"><p>Carregando...</p></main>
+<footer>
+  Os dados ficam salvos neste navegador, neste computador.
+  <br><a onclick="backup()">Fazer backup dos dados</a>·<a onclick="restore()">Restaurar backup</a>·<a onclick="wipe()">Apagar todos os dados</a>
+</footer>
+
+<script>
+/* ================= ARMAZENAMENTO (IndexedDB) ================= */
+const DB_NAME='projeto_nova_era_2026', STORE='kv';
+let db=null;
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error);});}
+function idbGet(k){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+function idbSet(k,v){return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+const emptyState=()=>({affiliates:{},contacts:{},campaigns:{},segments:[],months:{},meta:{}});
+let S=emptyState();
+async function loadAll(){
+  try{await idbOpen();for(const k of Object.keys(S)){const v=await idbGet(k);if(v!==undefined)S[k]=v;}}
+  catch(e){db=null;alert('Atenção: este navegador não está permitindo salvar dados. O sistema vai funcionar, mas os dados se perdem ao fechar a página.');}
+}
+async function saveAll(){if(!db)return;for(const k of Object.keys(S))await idbSet(k,S[k]);}
+
+/* ================= UTILITÁRIOS ================= */
+const $=s=>document.querySelector(s);
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').replace(/\s+/g,' ').trim();
+const stripAcc=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'');
+const keyOf=s=>stripAcc(norm(s)).toLowerCase();
+const hnorm=s=>stripAcc(String(s??'')).toLowerCase().replace(/\s+/g,' ').trim();
+const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const int=n=>(+n||0).toLocaleString('pt-BR');
+const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mLabel=m=>{const [y,mm]=m.split('-');return MES[+mm-1]+'/'+y;};
+const curMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const fmtDate=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'';
+const monthsSorted=()=>Object.keys(S.months).sort().reverse();
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function matchP(h,p){return !!h&&new RegExp('(^|[^a-z0-9])'+escRe(p)).test(h);}
+function num(v){
+  if(typeof v==='number')return isFinite(v)?v:0;
+  let s=String(v??'').trim();if(!s)return 0;
+  const neg=/^-|^\(.*\)$/.test(s);
+  s=s.replace(/[^\d,.]/g,'');if(!s)return 0;
+  const hc=s.includes(','),hd=s.includes('.');
+  if(hc&&hd){if(s.lastIndexOf(',')>s.lastIndexOf('.'))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');}
+  else if(hc){if((s.match(/,/g)||[]).length>1)s=s.replace(/,/g,'');else s=s.replace(',','.');}
+  else if(hd){if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');}
+  const n=parseFloat(s);return isFinite(n)?(neg?-n:n):0;
+}
+const TOTAL_WORDS=['total','totais','total geral','subtotal','soma','итого','всего'];
+const isTotal=s=>TOTAL_WORDS.includes(keyOf(s));
+function ensureCampaign(ck,nome){if(!S.campaigns[ck])S.campaigns[ck]={nome,segmento:''};}
+function addSegmentName(s){s=norm(s);if(s&&!S.segments.some(x=>keyOf(x)===keyOf(s)))S.segments.push(s);}
+const campSeg=ck=>(S.campaigns[ck]&&S.campaigns[ck].segmento)||'';
+function info(k){
+  const b=S.affiliates[k]||{},c=S.contacts[k]||{};
+  return {nome:b.nome||'',seg:b.segmento||'',email:c.email||b.email||'',tel:c.telefone||b.telefone||'',inBase:!!S.affiliates[k]};
+}
+function status(c){
+  if(!c.inStats)return ['Em execução, sem registro nas estatísticas','none'];
+  if(c.cliques>0&&c.conv>0)return ['Com tráfego e conversões','ok'];
+  if(c.cliques>0)return ['Com tráfego, sem conversões','warn'];
+  if(c.conv>0)return ['Com conversões, sem tráfego registrado','ok'];
+  return ['Sem tráfego','bad'];
+}
+const LEGEND=`<div class="legend"><span style="background:var(--verde)">Com tráfego e conversões</span><span style="background:var(--amarelo)">Com tráfego, sem conversões</span><span style="background:var(--vermelho)">Sem tráfego</span><span style="background:var(--azulc)">Em execução, sem registro nas estatísticas</span></div>`;
+
+/* ================= NAVEGAÇÃO ================= */
+function go(v){
+  window.scrollTo(0,0);
+  ({'home':viewHome,'imp-base':()=>viewImport('base'),'imp-running':()=>viewImport('running'),'imp-stats':()=>viewImport('stats'),
+    'camps':viewCamps,'reports':viewReports,'search':()=>viewSearch('')})[v]();
+}
+
+/* ================= TELA INICIAL ================= */
+function viewHome(){
+  const nBase=Object.keys(S.affiliates).length, ms=monthsSorted();
+  const runM=ms.filter(m=>S.months[m].running).map(mLabel), stM=ms.filter(m=>S.months[m].stats).map(mLabel);
+  const nC=Object.keys(S.campaigns).length, semSeg=Object.values(S.campaigns).filter(c=>!c.segmento).length;
+  const opts=[
+    ['imp-base','Importar Base Geral de Afiliados',nBase?`${int(nBase)} afiliados na base (importada em ${fmtDate(S.meta.baseDate)})`:'Nenhuma base importada ainda'],
+    ['imp-running','Importar Campanhas em Execução',runM.length?'Meses importados: '+runM.join(', '):'Nenhum mês importado ainda'],
+    ['imp-stats','Importar Estatísticas do Mês',stM.length?'Meses importados: '+stM.join(', '):'Nenhum mês importado ainda'],
+    ['camps','Cadastrar Campanhas e Segmentos',`${int(nC)} campanhas · ${S.segments.length} segmentos`+(semSeg?` · ${int(semSeg)} campanhas sem segmento`:'')],
+    ['reports','Gerar Relatórios',ms.length?`${ms.length} mês(es) disponível(is)`:'Importe os dados primeiro'],
+    ['search','Pesquisar Afiliado','Digite o nome ou login e veja o desempenho mês a mês'],
+  ];
+  app.innerHTML=`<div class="grid">${opts.map((o,i)=>`<button class="opt" onclick="go('${o[0]}')"><h3><span class="n">${i+1}</span>${o[1]}</h3><p>${esc(o[2])}</p></button>`).join('')}</div>`;
+}
+
+/* ================= IMPORTAÇÃO ================= */
+const F_LOGIN={k:'login',label:'Login do afiliado',req:true,pat:['login','usuario','user','id do afiliado','id afiliado','id','webmaster','afiliado','parceiro','partner']};
+const F_CAMP={k:'campanha',label:'Nome da campanha',req:true,pat:['campanha','campaign','oferta','offer','programa','program','anunciante','advertiser','loja']};
+const IMPORT_CFG={
+  base:{title:'Importar Base Geral de Afiliados',monthly:false,
+    help:'Planilha com a lista de todos os afiliados. Colunas: login, nome e segmento (quando houver). E-mail e telefone são opcionais. Cada nova importação substitui a base anterior — e-mails e telefones cadastrados manualmente continuam salvos.',
+    fields:[F_LOGIN,{k:'nome',label:'Nome do afiliado',pat:['nome','name','afiliado','parceiro','webmaster']},{k:'segmento',label:'Segmento',pat:['segmento','nicho','categoria','category','vertical']},
+      {k:'email',label:'E-mail',pat:['e-mail','email','mail']},{k:'telefone',label:'Telefone/WhatsApp',pat:['whatsapp','telefone','celular','fone','phone','tel','contato']}]},
+  running:{title:'Importar Campanhas em Execução',monthly:true,
+    help:'Planilha com as campanhas que cada afiliado está rodando. Colunas: login do afiliado e nome da campanha. Escolha o mês de referência antes de importar.',
+    fields:[F_LOGIN,F_CAMP]},
+  stats:{title:'Importar Estatísticas do Mês',monthly:true,
+    help:'Planilha de estatísticas do mês. Colunas: login, campanha, tráfego/cliques, conversões e valor da comissão. Se o mesmo afiliado aparecer mais de uma vez na mesma campanha (ex.: linhas por dia), os valores são somados — nunca são misturados com outro afiliado.',
+    fields:[F_LOGIN,F_CAMP,{k:'cliques',label:'Tráfego/cliques',pat:['cliques','clique','clicks','click','trafego','visitas','visits','hits']},
+      {k:'conv',label:'Conversões',pat:['conversoes','conversao','convers','conversions','acoes','actions','leads','vendas','pedidos']},
+      {k:'com',label:'Valor da comissão',pat:['comissao','comiss','commission','payout','ganho','remuneracao','receita','valor','revenue']}]},
+};
+let IMP=null;
+function viewImport(type){
+  const cfg=IMPORT_CFG[type];IMP={type,cfg,map:{},rows:null};
+  app.innerHTML=`<div class="card"><h2>${cfg.title}</h2><p class="help">${cfg.help}</p>
+  ${cfg.monthly?`<div class="row"><label><b>Mês de referência:</b> <input type="month" id="impMonth" value="${S.meta.lastMonth||curMonth()}"></label></div>`:''}
+  <div class="row mt"><label><b>Arquivo (.xlsx, .xls ou .csv):</b><br><input type="file" id="impFile" accept=".xlsx,.xls,.csv"></label></div>
+  <div id="impArea"></div></div>`;
+  $('#impFile').onchange=e=>{const f=e.target.files[0];if(f)readFile(f);};
+}
+async function readFile(f){
+  $('#impArea').innerHTML='<p>Lendo arquivo...</p>';
+  try{
+    let wb;
+    if(/\.csv$/i.test(f.name)){const txt=await f.text();const first=txt.split(/\r?\n/)[0];const FS=first.split(';').length>first.split(',').length?';':',';wb=XLSX.read(txt,{type:'string',FS});}
+    else wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    IMP.wb=wb;IMP.fileName=f.name;
+    const sn=wb.SheetNames.find(n=>{const r=wb.Sheets[n]['!ref'];return r&&XLSX.utils.decode_range(r).e.r>0;})||wb.SheetNames[0];
+    loadSheet(sn);
+  }catch(e){$('#impArea').innerHTML=`<div class="msg erro">Não consegui ler este arquivo. Confira se é uma planilha Excel ou CSV.<br><small>${esc(e.message)}</small></div>`;}
+}
+function loadSheet(sn){
+  IMP.sheet=sn;
+  IMP.rows=XLSX.utils.sheet_to_json(IMP.wb.Sheets[sn],{header:1,defval:'',raw:true,blankrows:false});
+  IMP.headerRow=detectHeader(IMP.rows,IMP.cfg.fields);autoMap();renderMapping();
+}
+function detectHeader(rows,fields){
+  let best=0,bs=-1;
+  for(let i=0;i<Math.min(rows.length,25);i++){const hs=rows[i].map(hnorm);let sc=0;
+    for(const f of fields)if(hs.some(h=>f.pat.some(p=>matchP(h,p))))sc++;
+    if(sc>bs){bs=sc;best=i;}}
+  return best;
+}
+function autoMap(){
+  const hs=(IMP.rows[IMP.headerRow]||[]).map(hnorm),used=new Set();IMP.map={};
+  for(const f of IMP.cfg.fields){let found=-1;
+    outer:for(const p of f.pat)for(let i=0;i<hs.length;i++)if(!used.has(i)&&matchP(hs[i],p)){found=i;break outer;}
+    IMP.map[f.k]=found;if(found>=0)used.add(found);}
+}
+const dataRows=()=>IMP.rows.slice(IMP.headerRow+1);
+const cell=(r,k)=>{const i=IMP.map[k];return i==null||i<0?'':r[i];};
+function renderMapping(){
+  const hdr=IMP.rows[IMP.headerRow]||[];
+  let nc=hdr.length;IMP.rows.slice(IMP.headerRow,IMP.headerRow+60).forEach(r=>nc=Math.max(nc,r.length));
+  const colName=i=>XLSX.utils.encode_col(i)+': '+(String(hdr[i]??'').trim()||'(sem título)');
+  const sheetSel=IMP.wb.SheetNames.length>1?`<label>Aba da planilha: <select onchange="loadSheet(this.value)">${IMP.wb.SheetNames.map(n=>`<option ${n===IMP.sheet?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:'';
+  const fh=IMP.cfg.fields.map(f=>`<label>${f.label}${f.req?' *':''}<select onchange="IMP.map['${f.k}']=+this.value;renderPreview()"><option value="-1">(não usar)</option>${Array.from({length:nc},(_,i)=>`<option value="${i}" ${IMP.map[f.k]===i?'selected':''}>${esc(colName(i))}</option>`).join('')}</select></label>`).join('');
+  $('#impArea').innerHTML=`<hr class="mt"><p><b>Arquivo:</b> ${esc(IMP.fileName)} · ${int(Math.max(0,dataRows().length))} linhas de dados</p>
+  <div class="row">${sheetSel}<label>Linha do cabeçalho: <input type="number" min="1" max="${IMP.rows.length}" value="${IMP.headerRow+1}" style="width:80px" onchange="IMP.headerRow=Math.max(0,(+this.value||1)-1);autoMap();renderMapping()"></label></div>
+  <h3>Confira as colunas</h3><p class="help">O sistema reconheceu as colunas automaticamente. Se alguma estiver errada, troque na lista. Campos com * são obrigatórios.</p>
+  <div class="maps">${fh}</div><h3>Prévia (primeiras linhas)</h3><div id="impPrev"></div>
+  <div class="row mt"><button onclick="confirmImport()">✔ Confirmar importação</button><button class="sec" onclick="go('home')">Cancelar</button></div>`;
+  renderPreview();
+}
+function renderPreview(){
+  const fs=IMP.cfg.fields,rows=dataRows().slice(0,8);
+  $('#impPrev').innerHTML=`<div class="tw"><table><tr>${fs.map(f=>`<th>${f.label}</th>`).join('')}</tr>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(cell(r,f.k))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+async function confirmImport(){
+  const {type,cfg}=IMP;
+  const miss=cfg.fields.filter(f=>f.req&&!(IMP.map[f.k]>=0));
+  if(miss.length)return alert('Escolha a coluna de: '+miss.map(f=>f.label).join(', '));
+  let m=null;
+  if(cfg.monthly){m=$('#impMonth').value;if(!m)return alert('Escolha o mês de referência.');}
+  let ign=0,msg='';
+  if(type==='base'){
+    const n=Object.keys(S.affiliates).length;
+    if(n&&!confirm(`A base atual (${int(n)} afiliados) será substituída pela nova.\nE-mails e telefones cadastrados manualmente continuam salvos.\n\nContinuar?`))return;
+    const aff={};
+    for(const r of dataRows()){const login=norm(cell(r,'login'));if(!login||isTotal(login)){ign++;continue;}
+      const k=keyOf(login),o=aff[k]||(aff[k]={login,nome:'',segmento:'',email:'',telefone:''});
+      for(const f of ['nome','segmento','email','telefone']){const v=norm(cell(r,f));if(v&&!o[f])o[f]=v;}
+      if(o.segmento)o.segmento.split(/[;,\/|]/).forEach(addSegmentName);}
+    S.affiliates=aff;S.meta.baseDate=new Date().toISOString();S.meta.baseFile=IMP.fileName;
+    msg=`${int(Object.keys(aff).length)} afiliados importados na base geral.`;
+  }else{
+    const M=S.months[m]||{},key=type==='running'?'running':'stats';
+    if(M[key]&&!confirm(`Já existem ${type==='running'?'campanhas em execução':'estatísticas'} importadas para ${mLabel(m)}.\nElas serão substituídas por este arquivo.\n\nContinuar?`))return;
+    const pairs={};
+    for(const r of dataRows()){
+      const login=norm(cell(r,'login')),camp=norm(cell(r,'campanha'));
+      if(!login||!camp||isTotal(login)){ign++;continue;}
+      const lk=keyOf(login),ck=keyOf(camp),pk=lk+'||'+ck;ensureCampaign(ck,camp);
+      const p=pairs[pk]||(pairs[pk]={loginKey:lk,login,campKey:ck,campanha:camp,cliques:0,conv:0,com:0});
+      if(type==='stats'){p.cliques+=num(cell(r,'cliques'));p.conv+=num(cell(r,'conv'));p.com+=num(cell(r,'com'));}
+    }
+    let list=Object.values(pairs);
+    if(type==='running')list=list.map(({loginKey,login,campKey,campanha})=>({loginKey,login,campKey,campanha}));
+    else list.forEach(p=>p.com=Math.round(p.com*100)/100);
+    M[key]=list;M[key+'Info']={date:new Date().toISOString(),file:IMP.fileName};S.months[m]=M;S.meta.lastMonth=m;
+    const nl=new Set(list.map(p=>p.loginKey)).size;
+    msg=`${mLabel(m)}: ${int(list.length)} combinações afiliado × campanha importadas (${int(nl)} afiliados).`;
+    const semSeg=new Set(list.map(p=>p.campKey).filter(ck=>!campSeg(ck))).size;
+    if(semSeg)msg+=`<br>⚠ ${int(semSeg)} campanhas ainda estão sem segmento — defina em “Cadastrar Campanhas e Segmentos”.`;
+  }
+  await saveAll();
+  app.innerHTML=`<div class="card"><h2>${cfg.title}</h2><div class="msg ok">✔ Importação concluída.<br>${msg}${ign?`<br><small>${int(ign)} linhas vazias, de total ou sem login/campanha foram ignoradas.</small>`:''}</div>
+  <div class="row"><button onclick="go('home')">Voltar ao início</button>${type!=='base'?`<button class="sec" onclick="go('camps')">Cadastrar segmentos das campanhas</button>`:''}</div></div>`;
+}
+
+/* ================= CAMPANHAS E SEGMENTOS ================= */
+let CF={q:'',sem:false},CAMP_LIST=[];
+const segOpts=sel=>`<option value="">(sem segmento)</option>`+[...S.segments].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
+function viewCamps(){
+  app.innerHTML=`<div class="card"><h2>Segmentos</h2>
+  <div class="row"><input id="newSeg" placeholder="Nome do novo segmento"><button onclick="addSeg()">+ Cadastrar segmento</button></div><div id="segList" class="mt"></div></div>
+  <div class="card mt"><h2>Campanhas</h2><p class="help">As campanhas das planilhas importadas entram aqui automaticamente. Escolha o segmento de cada uma — a escolha fica salva e vale para todos os meses.</p>
+  <div class="row"><input id="newCamp" placeholder="Nome da nova campanha" style="min-width:260px"><select id="newCampSeg">${segOpts('')}</select><button onclick="addCamp()">+ Cadastrar campanha</button></div>
+  <div class="row mt"><input placeholder="🔍 Filtrar campanha" value="${esc(CF.q)}" oninput="CF.q=this.value;renderCampTable()" style="min-width:260px">
+  <label><input type="checkbox" ${CF.sem?'checked':''} onchange="CF.sem=this.checked;renderCampTable()"> Mostrar só as sem segmento</label></div>
+  <div class="row mt"><span>Definir o mesmo segmento para todas as campanhas listadas abaixo:</span><select id="bulkSeg">${segOpts('')}</select><button class="sec" onclick="bulkSeg()">Aplicar</button></div>
+  <div id="campTable" class="mt"></div></div>`;
+  renderSegList();renderCampTable();
+}
+function renderSegList(){
+  $('#segList').innerHTML=S.segments.length?S.segments.map((s,i)=>`<span class="chip">${esc(s)}<button title="Renomear" onclick="renSeg(${i})">✎</button><button title="Excluir" onclick="delSeg(${i})">✕</button></span>`).join(''):'<p class="help">Nenhum segmento cadastrado ainda.</p>';
+}
+function filteredCamps(){
+  const q=hnorm(CF.q);
+  return Object.entries(S.campaigns).filter(([k,c])=>(!q||hnorm(c.nome).includes(q))&&(!CF.sem||!c.segmento)).sort((a,b)=>a[1].nome.localeCompare(b[1].nome,'pt-BR'));
+}
+function renderCampTable(){
+  CAMP_LIST=filteredCamps();const lim=1500;
+  $('#campTable').innerHTML=CAMP_LIST.length?`<p class="help">${int(CAMP_LIST.length)} campanhas${CAMP_LIST.length>lim?` (mostrando ${lim}; use o filtro)`:''}</p><div class="tw"><table><tr><th>Campanha</th><th>Segmento</th><th></th></tr>${CAMP_LIST.slice(0,lim).map(([k,c],i)=>`<tr><td>${esc(c.nome)}</td><td><select onchange="setCampSeg(${i},this.value)">${segOpts(c.segmento)}</select></td><td><button class="mini sec" onclick="delCamp(${i})">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="help">Nenhuma campanha encontrada.</p>';
+}
+async function addSeg(){const v=norm($('#newSeg').value);if(!v)return;if(S.segments.some(s=>keyOf(s)===keyOf(v)))return alert('Esse segmento já existe.');S.segments.push(v);await saveAll();viewCamps();}
+async function renSeg(i){const old=S.segments[i],v=norm(prompt('Novo nome do segmento:',old)||'');if(!v||v===old)return;
+  S.segments[i]=v;Object.values(S.campaigns).forEach(c=>{if(c.segmento===old)c.segmento=v;});await saveAll();viewCamps();}
+async function delSeg(i){const s=S.segments[i],n=Object.values(S.campaigns).filter(c=>c.segmento===s).length;
+  if(!confirm(`Excluir o segmento "${s}"?`+(n?`\n${n} campanhas vão ficar sem segmento.`:'')))return;
+  S.segments.splice(i,1);Object.values(S.campaigns).forEach(c=>{if(c.segmento===s)c.segmento='';});await saveAll();viewCamps();}
+async function addCamp(){const v=norm($('#newCamp').value);if(!v)return;const k=keyOf(v);
+  if(S.campaigns[k])return alert('Essa campanha já está cadastrada.');S.campaigns[k]={nome:v,segmento:$('#newCampSeg').value};await saveAll();viewCamps();}
+async function setCampSeg(i,v){CAMP_LIST[i][1].segmento=v;await saveAll();}
+async function delCamp(i){const [k,c]=CAMP_LIST[i];if(!confirm(`Excluir a campanha "${c.nome}" do cadastro?\n(Se ela aparecer de novo numa planilha, volta a ser cadastrada sem segmento.)`))return;delete S.campaigns[k];await saveAll();renderCampTable();}
+async function bulkSeg(){const v=$('#bulkSeg').value,list=filteredCamps();if(!list.length)return;
+  if(!confirm(`Definir o segmento "${v||'(sem segmento)'}" para ${list.length} campanhas listadas?`))return;
+  list.forEach(([k,c])=>c.segmento=v);await saveAll();renderCampTable();}
+
+/* ================= CRUZAMENTO ================= */
+function monthData(m){
+  const M=S.months[m]||{},A={};
+  const get=(k,login)=>A[k]||(A[k]={k,login,camps:{}});
+  const camp=(a,r)=>a.camps[r.campKey]||(a.camps[r.campKey]={campKey:r.campKey,campanha:(S.campaigns[r.campKey]||{}).nome||r.campanha,running:false,inStats:false,cliques:0,conv:0,com:0});
+  for(const [k,a] of Object.entries(S.affiliates))get(k,a.login);
+  for(const r of M.running||[])camp(get(r.loginKey,r.login),r).running=true;
+  for(const r of M.stats||[]){const c=camp(get(r.loginKey,r.login),r);c.inStats=true;c.cliques+=r.cliques;c.conv+=r.conv;c.com+=r.com;}
+  return {A,M,hasRun:!!M.running,hasStats:!!M.stats};
+}
+const affName=a=>info(a.k).nome||a.login;
+const sortedAffs=A=>Object.values(A).sort((x,y)=>affName(x).localeCompare(affName(y),'pt-BR'));
+const campList=a=>Object.values(a.camps).sort((x,y)=>y.com-x.com||x.campanha.localeCompare(y.campanha,'pt-BR'));
+function missingWarn(d){
+  const w=[];if(!d.hasRun)w.push('as Campanhas em Execução');if(!d.hasStats)w.push('as Estatísticas');
+  if(!Object.keys(S.affiliates).length)w.push('a Base Geral de Afiliados');
+  return w.length?`<div class="msg aviso">⚠ Ainda não foram importadas ${w.join(' e ')} ${d.hasRun&&d.hasStats?'':'deste mês'}. O relatório pode ficar incompleto.</div>`:'';
+}
+const sum=(arr,f)=>arr.reduce((s,x)=>s+(+f(x)||0),0);
+
+/* Relatório 1 */
+function rep1(m){
+  const d=monthData(m),rows=[],gt={cl:0,cv:0,cm:0};let nCom=0;
+  const cols=[{h:'Login',w:18},{h:'Nome',w:28},{h:'E-mail',w:28},{h:'Telefone/WhatsApp',w:18},{h:'Segmento do afiliado',w:20},{h:'Na base geral?',w:11},
+    {h:'Campanha',w:34},{h:'Segmento da campanha',w:20},{h:'Em execução?',w:11},{h:'Tráfego/cliques',t:'int',w:13},{h:'Conversões',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15}];
+  for(const a of sortedAffs(d.A)){
+    const f=info(a.k),base=[a.login,f.nome,f.email,f.tel,f.seg,f.inBase?'Sim':'Não'],cs=campList(a);
+    if(!cs.length){rows.push({c:[...base,'Nenhuma campanha no mês','','','','','']});continue;}
+    nCom++;const t={cl:0,cv:0,cm:0};
+    for(const c of cs){rows.push({c:[...base,c.campanha,campSeg(c.campKey),c.running?'Sim':'Não',c.inStats?c.cliques:'',c.inStats?c.conv:'',c.inStats?c.com:'']});t.cl+=c.cliques;t.cv+=c.conv;t.cm+=c.com;}
+    rows.push({c:[a.login,f.nome,'','','','','TOTAL DO AFILIADO','','',t.cl,t.cv,t.cm],cls:'total'});gt.cl+=t.cl;gt.cv+=t.cv;gt.cm+=t.cm;
+  }
+  rows.push({c:['','','','','','','TOTAL GERAL DO MÊS','','',gt.cl,gt.cv,gt.cm],cls:'grand'});
+  return {sheets:[{name:'Base mensal completa',title:'Base Mensal Completa — '+mLabel(m),cols,rows}],
+    summary:missingWarn(d)+`<div class="kv"><div><b>Afiliados</b>${int(Object.keys(d.A).length)}</div><div><b>Com campanhas no mês</b>${int(nCom)}</div><div><b>Cliques</b>${int(gt.cl)}</div><div><b>Conversões</b>${int(gt.cv)}</div><div><b>Comissão total</b>${brl(gt.cm)}</div></div>`};
+}
+/* Relatório 2 */
+function rep2(m){
+  const d=monthData(m),rows=[],cnt={},gt={cl:0,cv:0,cm:0};
+  const cols=[{h:'Nome',w:28},{h:'Login',w:18},{h:'Campanha',w:34},{h:'Segmento',w:20},{h:'Tráfego/cliques',t:'int',w:13},{h:'Conversões',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15},{h:'Situação',w:38}];
+  for(const a of sortedAffs(d.A)){
+    const cs=campList(a);if(!cs.length)continue;const f=info(a.k),t={cl:0,cv:0,cm:0};
+    for(const c of cs){const [st,cls]=status(c);rows.push({c:[f.nome,a.login,c.campanha,campSeg(c.campKey),c.inStats?c.cliques:'',c.inStats?c.conv:'',c.inStats?c.com:'',st],cls});
+      const x=cnt[st]||(cnt[st]={n:0,aff:new Set(),com:0});x.n++;x.aff.add(a.k);x.com+=c.com;t.cl+=c.cliques;t.cv+=c.conv;t.cm+=c.com;}
+    rows.push({c:[f.nome,a.login,'TOTAL DO AFILIADO','',t.cl,t.cv,t.cm,''],cls:'total'});gt.cl+=t.cl;gt.cv+=t.cv;gt.cm+=t.cm;
+  }
+  rows.push({c:['','','TOTAL GERAL DO MÊS','',gt.cl,gt.cv,gt.cm,''],cls:'grand'});
+  const order=[['Com tráfego e conversões','ok'],['Com conversões, sem tráfego registrado','ok'],['Com tráfego, sem conversões','warn'],['Sem tráfego','bad'],['Em execução, sem registro nas estatísticas','none']];
+  const srows=order.filter(([s])=>cnt[s]).map(([s,cls])=>({c:[s,cnt[s].n,cnt[s].aff.size,cnt[s].com],cls}));
+  return {sheets:[{name:'Desempenho',title:'Desempenho por Afiliado e Campanha — '+mLabel(m),cols,rows},
+    {name:'Resumo por situação',title:'Resumo por situação',cols:[{h:'Situação',w:40},{h:'Campanhas (afiliado × campanha)',t:'int',w:18},{h:'Afiliados',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15}],rows:srows}],
+    summary:missingWarn(d)+LEGEND};
+}
+/* Relatório 3 */
+function rep3(m){
+  const d=monthData(m),affs=sortedAffs(d.A);
+  const segName={},segCamps={},runCount={};
+  for(const s of S.segments)segName[keyOf(s)]=s;
+  for(const [ck,c] of Object.entries(S.campaigns))if(c.segmento){const sk=keyOf(c.segmento);segName[sk]=segName[sk]||c.segmento;(segCamps[sk]=segCamps[sk]||[]).push(ck);}
+  for(const a of affs)for(const ck in a.camps)runCount[ck]=(runCount[ck]||0)+1;
+  const affSegs={};let semSegAff=0;
+  for(const a of affs){
+    const mp={},add=(s,o)=>{s=norm(s);if(!s)return;const sk=keyOf(s);segName[sk]=segName[sk]||s;(mp[sk]=mp[sk]||new Set()).add(o);};
+    info(a.k).seg.split(/[;,\/|]/).forEach(s=>add(s,'Base geral'));
+    for(const c of Object.values(a.camps)){const s=campSeg(c.campKey);if(s)add(s,'Campanha: '+c.campanha);}
+    affSegs[a.k]=mp;if(!Object.keys(mp).length)semSegAff++;
+  }
+  // Aba 1: afiliados por segmento
+  const r1=[];
+  for(const sk of Object.keys(segName).sort((x,y)=>segName[x].localeCompare(segName[y],'pt-BR'))){
+    const members=affs.filter(a=>affSegs[a.k][sk]);if(!members.length)continue;
+    for(const a of members){const camps=Object.values(a.camps).filter(c=>keyOf(campSeg(c.campKey))===sk).map(c=>c.campanha);
+      r1.push({c:[segName[sk],a.login,info(a.k).nome,[...affSegs[a.k][sk]].join(' | '),camps.join(', ')]});}
+    r1.push({c:[segName[sk],'',`${members.length} afiliado(s) neste segmento`,'',''],cls:'total'});
+  }
+  // Aba 2: oportunidades
+  const r2=[],r3=[];
+  for(const a of affs){
+    const sks=Object.keys(affSegs[a.k]);let nOp=0;
+    for(const sk of sks){
+      const ops=(segCamps[sk]||[]).filter(ck=>!a.camps[ck]).sort((x,y)=>(runCount[y]||0)-(runCount[x]||0)||S.campaigns[x].nome.localeCompare(S.campaigns[y].nome,'pt-BR'));
+      for(const ck of ops){r2.push({c:[a.login,info(a.k).nome,segName[sk],S.campaigns[ck].nome,runCount[ck]||0]});nOp++;}
+    }
+    if(sks.length)r3.push({c:[a.login,info(a.k).nome,sks.map(s=>segName[s]).join(', '),Object.keys(a.camps).length,nOp]});
+  }
+  const semSegCamp=Object.values(S.campaigns).filter(c=>!c.segmento).length;
+  return {sheets:[
+    {name:'Oportunidades',title:'Oportunidades de novas campanhas — '+mLabel(m),note:'Campanhas do mesmo segmento do afiliado que ele ainda não está rodando no mês. As mais rodadas por outros afiliados aparecem primeiro.',
+      cols:[{h:'Login',w:18},{h:'Nome',w:28},{h:'Segmento',w:20},{h:'Campanha sugerida (ainda não roda)',w:36},{h:'Afiliados rodando no mês',t:'int',w:14}],rows:r2},
+    {name:'Afiliados por segmento',title:'Afiliados que trabalham com o mesmo segmento',
+      cols:[{h:'Segmento',w:20},{h:'Login',w:18},{h:'Nome',w:28},{h:'Por que está neste segmento',w:40},{h:'Campanhas do segmento no mês',w:40}],rows:r1},
+    {name:'Resumo por afiliado',title:'Resumo de oportunidades por afiliado',
+      cols:[{h:'Login',w:18},{h:'Nome',w:28},{h:'Segmentos',w:30},{h:'Campanhas no mês',t:'int',w:12},{h:'Oportunidades encontradas',t:'int',w:14}],rows:r3}],
+    summary:missingWarn(d)+((semSegCamp||semSegAff)?`<div class="msg aviso">⚠ ${int(semSegCamp)} campanhas sem segmento e ${int(semSegAff)} afiliados sem nenhum segmento identificado ficam de fora desta análise. <button class="mini sec" onclick="go('camps')">Definir segmentos</button></div>`:'')};
+}
+/* Relatório 4 */
+function rep4(m){
+  const d=monthData(m),M=d.M,base=S.affiliates;
+  const runL={},stL={};
+  for(const r of M.running||[])(runL[r.loginKey]=runL[r.loginKey]||{login:r.login,c:[]}).c.push(r.campanha);
+  for(const r of M.stats||[]){const x=stL[r.loginKey]||(stL[r.loginKey]={login:r.login,c:[],com:0});x.c.push(r.campanha);x.com+=r.com;}
+  const nm=k=>info(k).nome;
+  const L1=Object.entries(base).filter(([k])=>!runL[k]).map(([k,a])=>({c:[a.login,a.nome,a.segmento]}));
+  const L2=Object.entries(runL).filter(([k])=>!base[k]).map(([k,x])=>({c:[x.login,'',x.c.join(', ')]}));
+  const L3=Object.entries(stL).filter(([k])=>!base[k]).map(([k,x])=>({c:[x.login,'',x.c.join(', '),x.com]}));
+  const L4=Object.entries(stL).filter(([k])=>!runL[k]).map(([k,x])=>({c:[x.login,nm(k),x.c.join(', '),x.com]}));
+  const srt=a=>a.sort((x,y)=>String(x.c[0]).localeCompare(String(y.c[0]),'pt-BR'));
+  [L1,L2,L3,L4].forEach(srt);
+  const c3=[{h:'Login',w:20},{h:'Nome',w:28}];
+  return {sheets:[
+    {name:'Base sem campanhas',title:`1. Na base geral, mas não aparecem nas campanhas em execução (${L1.length})`,cols:[...c3,{h:'Segmento',w:20}],rows:L1},
+    {name:'Campanhas fora da base',title:`2. Nas campanhas em execução, mas não aparecem na base geral (${L2.length})`,cols:[...c3,{h:'Campanhas',w:50}],rows:L2},
+    {name:'Estatísticas fora da base',title:`3. Nas estatísticas, mas não aparecem na base geral (${L3.length})`,cols:[...c3,{h:'Campanhas',w:50},{h:'Comissão (R$)',t:'money',w:15}],rows:L3},
+    {name:'Estatísticas sem campanha',title:`4. Nas estatísticas, mas não aparecem nas campanhas em execução (${L4.length})`,cols:[...c3,{h:'Campanhas',w:50},{h:'Comissão (R$)',t:'money',w:15}],rows:L4}],
+    summary:missingWarn(d)};
+}
+const REPORTS=[
+  {title:'Relatório 1 — Base Mensal Completa',desc:'Todos os afiliados com contatos, campanhas, segmentos, tráfego, conversões e comissão, com total por afiliado.',build:rep1,file:'Relatorio1_Base_Mensal'},
+  {title:'Relatório 2 — Desempenho por Afiliado e Campanha',desc:'Resultados detalhados e a situação de cada campanha: com conversões, sem conversões, sem tráfego ou sem registro.',build:rep2,file:'Relatorio2_Desempenho'},
+  {title:'Relatório 3 — Oportunidades de Campanhas',desc:'Afiliados do mesmo segmento e campanhas compatíveis que cada afiliado ainda não está rodando.',build:rep3,file:'Relatorio3_Oportunidades'},
+  {title:'Relatório 4 — Divergências entre as Bases',desc:'Logins que aparecem em uma planilha e não aparecem em outra.',build:rep4,file:'Relatorio4_Divergencias'},
+];
+
+/* ================= TELA DE RELATÓRIOS ================= */
+let REP={m:null};
+function viewReports(){
+  const ms=monthsSorted();
+  if(!ms.length){app.innerHTML=`<div class="card"><h2>Gerar Relatórios</h2><div class="msg aviso">Nenhum mês importado ainda. Importe as Campanhas em Execução e/ou as Estatísticas do Mês primeiro.</div></div>`;return;}
+  if(!REP.m||!S.months[REP.m])REP.m=ms[0];
+  const M=S.months[REP.m];
+  app.innerHTML=`<div class="card"><h2>Gerar Relatórios</h2>
+  <div class="row"><label><b>Mês de referência:</b> <select onchange="REP.m=this.value;viewReports()">${ms.map(m=>`<option value="${m}" ${m===REP.m?'selected':''}>${mLabel(m)}</option>`).join('')}</select></label>
+  <span class="tag ${M.running?'sim':'nao'}">${M.running?'✔':'✖'} Campanhas em execução</span><span class="tag ${M.stats?'sim':'nao'}">${M.stats?'✔':'✖'} Estatísticas</span></div>
+  <div class="grid mt">${REPORTS.map((r,i)=>`<div class="card"><h3 style="margin-top:0">${r.title}</h3><p class="help">${r.desc}</p><div class="row"><button class="sec" onclick="showReport(${i})">👁 Ver na tela</button><button onclick="dlReport(${i})">⬇ Baixar Excel</button></div></div>`).join('')}</div>
+  <div class="row mt"><button onclick="dlAll()">⬇ Baixar os 4 relatórios em um só arquivo</button><button class="perigo" onclick="delMonth()">Excluir os dados de ${mLabel(REP.m)}</button></div></div>
+  <div id="repOut"></div>`;
+}
+function renderSheet(sh,lim=500){
+  const fmt=(v,t)=>v===''||v==null?'':t==='money'?brl(v):t==='int'?int(v):esc(v);
+  return `<h3>${esc(sh.title||sh.name)}</h3>${sh.note?`<p class="help">${esc(sh.note)}</p>`:''}${sh.rows.length>lim?`<p class="help">Mostrando ${lim} de ${int(sh.rows.length)} linhas. Baixe o Excel para ver tudo.</p>`:''}
+  ${sh.rows.length?`<div class="tw"><table><tr>${sh.cols.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr>${sh.rows.slice(0,lim).map(r=>`<tr class="${r.cls||''}">${r.c.map((v,i)=>`<td class="${sh.cols[i].t?'num':''}">${fmt(v,sh.cols[i].t)}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="help">Nenhum registro.</p>'}`;
+}
+function showReport(i){const r=REPORTS[i].build(REP.m);$('#repOut').innerHTML=`<div class="card mt"><h2>${REPORTS[i].title} — ${mLabel(REP.m)}</h2>${r.summary||''}${r.sheets.map(s=>renderSheet(s)).join('')}<div class="row mt"><button onclick="dlReport(${i})">⬇ Baixar Excel</button></div></div>`;$('#repOut').scrollIntoView({behavior:'smooth'});}
+function dlReport(i){const r=REPORTS[i].build(REP.m);downloadXlsx(r.sheets,`${REPORTS[i].file}_${REP.m}.xlsx`);}
+function dlAll(){const sheets=[];REPORTS.forEach((r,i)=>r.build(REP.m).sheets.forEach(s=>sheets.push({...s,name:`R${i+1} ${s.name}`})));downloadXlsx(sheets,`Relatorios_Completos_${REP.m}.xlsx`);}
+async function delMonth(){if(!confirm(`Excluir todos os dados importados de ${mLabel(REP.m)} (campanhas e estatísticas)?\nIsso não pode ser desfeito.`))return;delete S.months[REP.m];REP.m=null;await saveAll();viewReports();}
+
+/* ================= EXCEL ================= */
+const XFILL={ok:'C6EFCE',warn:'FFEB9C',bad:'FFC7CE',none:'DDEBF7',total:'E4E8EE',grand:'C9D3DF'};
+function sheetToWs(sh){
+  const aoa=[sh.cols.map(c=>c.h),...sh.rows.map(r=>r.c.map(v=>v??''))];
+  const ws=XLSX.utils.aoa_to_sheet(aoa),nc=sh.cols.length;
+  const bd={style:'thin',color:{rgb:'C8CFD8'}},border={top:bd,bottom:bd,left:bd,right:bd};
+  for(let C=0;C<nc;C++){const a=XLSX.utils.encode_cell({r:0,c:C});ws[a].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'1F3A5F'}},alignment:{vertical:'center',wrapText:true},border};}
+  sh.rows.forEach((r,R)=>{for(let C=0;C<nc;C++){
+    const a=XLSX.utils.encode_cell({r:R+1,c:C});if(!ws[a])ws[a]={t:'s',v:''};const t=sh.cols[C].t,c=ws[a];
+    if(c.t==='n'){if(t==='money')c.z='"R$" #,##0.00';else if(t==='int')c.z='#,##0';}
+    c.s={border,alignment:{vertical:'top'}};
+    if(r.cls&&XFILL[r.cls])c.s.fill={patternType:'solid',fgColor:{rgb:XFILL[r.cls]}};
+    if(r.cls==='total'||r.cls==='grand')c.s.font={bold:true};
+  }});
+  ws['!cols']=sh.cols.map(c=>({wch:c.w||15}));
+  ws['!rows']=[{hpt:30}];
+  if(sh.rows.length)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:nc-1}})};
+  return ws;
+}
+function downloadXlsx(sheets,filename){
+  const wb=XLSX.utils.book_new(),used=new Set();
+  for(const sh of sheets){let n=String(sh.name).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31),b=n,i=2;while(used.has(n.toLowerCase())){n=(b.slice(0,28)+' '+i++);}used.add(n.toLowerCase());
+    XLSX.utils.book_append_sheet(wb,sheetToWs(sh),n);}
+  XLSX.writeFile(wb,filename.replace(/[^\w.\-]+/g,'_'));
+}
+
+/* ================= PESQUISA DE AFILIADO ================= */
+let SR=[];
+function allAffIndex(){
+  const idx={};for(const [k,a] of Object.entries(S.affiliates))idx[k]=a.login;
+  for(const M of Object.values(S.months)){for(const r of M.running||[])if(!idx[r.loginKey])idx[r.loginKey]=r.login;for(const r of M.stats||[])if(!idx[r.loginKey])idx[r.loginKey]=r.login;}
+  return idx;
+}
+function viewSearch(q){
+  app.innerHTML=`<div class="card"><h2>Pesquisar Afiliado</h2><input id="sq" placeholder="Digite o nome ou o login do afiliado" style="width:100%;font-size:17px" value="${esc(q)}"><div id="sres"></div></div><div id="affOut"></div>`;
+  $('#sq').oninput=e=>searchList(e.target.value);$('#sq').focus();if(q)searchList(q);
+}
+function searchList(q){
+  const qq=hnorm(q);$('#affOut').innerHTML='';
+  if(!qq){$('#sres').innerHTML='';return;}
+  const idx=allAffIndex();SR=[];
+  for(const [k,login] of Object.entries(idx)){const nome=(S.affiliates[k]||{}).nome||'';if(hnorm(login).includes(qq)||hnorm(nome).includes(qq))SR.push({k,login,nome,exact:hnorm(login)===qq||hnorm(nome)===qq});}
+  SR.sort((a,b)=>b.exact-a.exact||(a.nome||a.login).localeCompare(b.nome||b.login,'pt-BR'));
+  $('#sres').innerHTML=SR.length?`<p class="help">${SR.length} encontrado(s)${SR.length>30?' — mostrando 30, refine a busca':''}</p>`+SR.slice(0,30).map((r,i)=>`<button class="res" onclick="openAff(${i})"><b>${esc(r.nome||'(sem nome)')}</b> — login: ${esc(r.login)}</button>`).join(''):'<p class="help">Nenhum afiliado encontrado.</p>';
+}
+function affHistory(k){
+  const out=[];
+  for(const m of monthsSorted()){
+    const M=S.months[m],camps={};
+    const camp=r=>camps[r.campKey]||(camps[r.campKey]={campKey:r.campKey,campanha:(S.campaigns[r.campKey]||{}).nome||r.campanha,running:false,inStats:false,cliques:0,conv:0,com:0});
+    for(const r of M.running||[])if(r.loginKey===k)camp(r).running=true;
+    for(const r of M.stats||[])if(r.loginKey===k){const c=camp(r);c.inStats=true;c.cliques+=r.cliques;c.conv+=r.conv;c.com+=r.com;}
+    const cs=Object.values(camps).sort((x,y)=>y.com-x.com||x.campanha.localeCompare(y.campanha,'pt-BR'));
+    if(cs.length)out.push({m,cs,cl:sum(cs,c=>c.cliques),cv:sum(cs,c=>c.conv),cm:sum(cs,c=>c.com),comRes:cs.filter(c=>c.conv>0).length});
+  }
+  return out;
+}
+function individualSheets(k){
+  const login=allAffIndex()[k],f=info(k),H=affHistory(k);
+  const det=[];
+  for(const h of H){for(const c of h.cs){const [st,cls]=status(c);det.push({c:[mLabel(h.m),c.campanha,campSeg(c.campKey),c.running?'Sim':'Não',c.inStats?c.cliques:'',c.inStats?c.conv:'',c.inStats?c.com:'',st],cls});}
+    det.push({c:[mLabel(h.m),'TOTAL DO MÊS','','',h.cl,h.cv,h.cm,''],cls:'total'});}
+  return [
+    {name:'Dados do afiliado',title:'Dados do afiliado',cols:[{h:'Campo',w:22},{h:'Informação',w:40}],rows:[['Nome',f.nome],['Login',login],['E-mail',f.email],['Telefone/WhatsApp',f.tel],['Segmento do afiliado',f.seg],['Está na base geral?',f.inBase?'Sim':'Não'],['Comissão total (todos os meses)',sum(H,h=>h.cm)]].map(c=>({c}))},
+    {name:'Evolução mensal',title:'Evolução mês a mês',cols:[{h:'Mês',w:12},{h:'Campanhas',t:'int',w:12},{h:'Campanhas com conversão',t:'int',w:14},{h:'Tráfego/cliques',t:'int',w:13},{h:'Conversões',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15}],
+      rows:H.map(h=>({c:[mLabel(h.m),h.cs.length,h.comRes,h.cl,h.cv,h.cm]}))},
+    {name:'Campanhas por mês',title:'Campanhas por mês',cols:[{h:'Mês',w:12},{h:'Campanha',w:34},{h:'Segmento',w:20},{h:'Em execução?',w:11},{h:'Tráfego/cliques',t:'int',w:13},{h:'Conversões',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15},{h:'Situação',w:38}],rows:det}];
+}
+function openAff(i){
+  const {k}=SR[i],login=allAffIndex()[k],f=info(k),H=affHistory(k),c=S.contacts[k]||{};
+  const sh=individualSheets(k);
+  const months=H.map(h=>renderSheet({title:`${mLabel(h.m)} — comissão ${brl(h.cm)}`,cols:[{h:'Campanha'},{h:'Segmento'},{h:'Em execução?'},{h:'Tráfego/cliques',t:'int'},{h:'Conversões',t:'int'},{h:'Comissão (R$)',t:'money'},{h:'Situação'}],
+    rows:[...h.cs.map(x=>{const [st,cls]=status(x);return {c:[x.campanha,campSeg(x.campKey),x.running?'Sim':'Não',x.inStats?x.cliques:'',x.inStats?x.conv:'',x.inStats?x.com:'',st],cls};}),{c:['TOTAL DO MÊS','','',h.cl,h.cv,h.cm,''],cls:'total'}]})).join('');
+  $('#sres').innerHTML='';
+  $('#affOut').innerHTML=`<div class="card mt"><div class="row"><h2 style="margin:0">${esc(f.nome||login)}</h2><button style="margin-left:auto" onclick="dlAff(${i})">⬇ Baixar relatório do afiliado (Excel)</button></div>
+  <div class="kv mt"><div><b>Login</b>${esc(login)}</div><div><b>Nome</b>${esc(f.nome||'—')}</div><div><b>Segmento do afiliado</b>${esc(f.seg||'—')}</div><div><b>Na base geral?</b>${f.inBase?'Sim':'Não'}</div><div><b>Comissão total (todos os meses)</b>${brl(sum(H,h=>h.cm))}</div></div>
+  <h3>Contatos</h3><div class="row"><input id="cEmail" placeholder="E-mail" value="${esc(c.email||f.email)}" style="min-width:240px"><input id="cTel" placeholder="Telefone/WhatsApp" value="${esc(c.telefone||f.tel)}"><button onclick="saveContact(${i})">Salvar contatos</button><span id="cMsg"></span></div>
+  ${H.length?renderSheet(sh[1])+'<h3>Detalhe por mês</h3>'+LEGEND+months:'<div class="msg aviso mt">Este afiliado ainda não tem campanhas ou estatísticas em nenhum mês importado.</div>'}</div>`;
+}
+function dlAff(i){const k=SR[i].k;downloadXlsx(individualSheets(k),`Afiliado_${allAffIndex()[k]}.xlsx`);}
+async function saveContact(i){const k=SR[i].k;S.contacts[k]={email:norm($('#cEmail').value),telefone:norm($('#cTel').value)};await saveAll();$('#cMsg').innerHTML='<span class="tag sim">✔ Salvo</span>';}
+
+/* ================= BACKUP ================= */
+function backup(){
+  const blob=new Blob([JSON.stringify({app:'projeto_nova_era_2026',versao:1,data:new Date().toISOString(),dados:S})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup_nova_era_${new Date().toISOString().slice(0,10)}.json`;a.click();
+}
+function restore(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json';
+  inp.onchange=async()=>{try{const j=JSON.parse(await inp.files[0].text());if(j.app!=='projeto_nova_era_2026'||!j.dados)throw new Error('arquivo inválido');
+    if(!confirm('Restaurar este backup? Os dados atuais deste navegador serão substituídos.'))return;
+    S=Object.assign(emptyState(),j.dados);await saveAll();go('home');alert('Backup restaurado.');}catch(e){alert('Não foi possível restaurar: '+e.message);}};
+  inp.click();
+}
+async function wipe(){if(!confirm('Apagar TODOS os dados deste navegador (afiliados, campanhas, segmentos, contatos e meses)?'))return;
+  if(!confirm('Tem certeza? Recomendo fazer um backup antes. Isso não pode ser desfeito.'))return;S=emptyState();await saveAll();go('home');}
+
+/* ================= INÍCIO ================= */
+(async()=>{
+  if(typeof XLSX==='undefined'){app.innerHTML='<div class="msg erro">Não foi possível carregar o componente de Excel. Verifique a conexão com a internet e recarregue a página.</div>';return;}
+  await loadAll();viewHome();
+})();
+</script>
+</body>
+</html>
