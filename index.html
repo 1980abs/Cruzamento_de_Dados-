@@ -96,10 +96,6 @@ footer a{color:var(--azul2);cursor:pointer;margin:0 8px;text-decoration:underlin
   <button class="hb" id="btnSair" onclick="sair()" style="display:none">Sair</button>
 </header>
 <main id="app"><p>Carregando...</p></main>
-<footer id="rodape" style="display:none">
-  Os dados ficam salvos neste navegador, neste computador.
-  <br><a onclick="backup()">Fazer backup dos dados</a>·<a onclick="restore()">Restaurar backup</a>·<a onclick="wipe()">Apagar todos os dados</a>
-</footer>
 
 <script>
 /* ================= ARMAZENAMENTO ================= */
@@ -167,7 +163,8 @@ function info(k){
   const b=S.affiliates[k]||{},c=S.contacts[k]||{};
   return {login:b.login||k,nome:b.nome||'',tag:b.tag||'',seg:b.segmento||'',email:c.email||b.email||'',tel:c.telefone||b.telefone||''};
 }
-const isGambling=k=>{const a=S.affiliates[k];return !!a&&/(gambl\w*|betting)\s*-\s*br/i.test((a.tag||'')+' '+(a.segmento||''));};
+const GTAG_RE=/(betting\s*\/\s*)?gambl\w*\s*-\s*br|betting\s*-\s*br/i;
+const isGambling=k=>{const a=S.affiliates[k];return !!a&&(a.gamb===true||GTAG_RE.test((a.tag||'')+' '+(a.segmento||'')));};
 const affName=k=>info(k).nome||info(k).login;
 const sum=(arr,f)=>arr.reduce((s,x)=>s+(+f(x)||0),0);
 function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=Math.floor(s.length/2);return s.length%2?s[h]:(s[h-1]+s[h])/2;}
@@ -216,12 +213,17 @@ const pill=(txt,c)=>`<span class="pill" style="background:${c}">${esc(txt)}</spa
    No modo geral, afiliado de apostas só entra com campanhas que NÃO são de apostas. */
 let IDXS=null,FULL=false;const invalidate=()=>{IDXS=null;};
 const GAMB_RE=/aposta|gambl|betting|cassino|casino|bingo|slot|poker|loteria|(^|[^a-z])bet|bet($|[^a-z])/;
+function runningFor(m){
+  if(S.months[m]&&S.months[m].running)return vals(S.months[m].running);
+  const rm=Object.keys(S.months).filter(x=>S.months[x].running).sort();if(!rm.length)return [];
+  const prev=rm.filter(x=>x<=m).pop()||rm[0];return vals(S.months[prev].running);
+}
 function buildIdx(useRec){
   const aff={},campAff={};
   const BM=(k,m)=>{const a=aff[k]||(aff[k]={});return a[m]||(a[m]={cl:0,cv:0,com:0,hasStats:false,conn:new Set(),stat:{}});};
   for(const [m,M] of Object.entries(S.months)){
     const ca=campAff[m]={};
-    for(const r of vals(M.running)){if(!useRec(r))continue;BM(r.loginKey,m).conn.add(r.campKey);(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
+    for(const r of runningFor(m)){if(!useRec(r))continue;BM(r.loginKey,m).conn.add(r.campKey);(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
     for(const r of vals(M.stats)){if(!useRec(r))continue;const b=BM(r.loginKey,m);b.hasStats=true;b.cl+=r.cliques;b.cv+=r.conv;b.com+=r.com;
       const x=b.stat[r.campKey]||(b.stat[r.campKey]={cl:0,cv:0,com:0});x.cl+=r.cliques;x.cv+=r.conv;x.com+=r.com;
       if(r.campKey)(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
@@ -412,7 +414,7 @@ const F_CAMP={k:'campanha',label:'Nome da campanha',req:true,pat:['campanha','ca
 const IMPORT_CFG={
   base:{title:'Importar Meus Afiliados',monthly:false,
     help:'Base de referência do sistema: só os afiliados que estão aqui aparecem nos relatórios e consultas. A importação é acumulativa: logins novos são acrescentados e quem já existe só tem completados os campos vazios. A coluna TAG identifica os afiliados de apostas (Gambling - BR).',
-    fields:[F_LOGIN,{k:'nome',label:'Nome do afiliado',pat:['nome','name','afiliado','parceiro','webmaster']},{k:'tag',label:'TAG',pat:['tag','tags','etiqueta','marcador','label','grupo']},
+    fields:[F_LOGIN,{k:'nome',label:'Nome do afiliado',pat:['nome','name','afiliado','parceiro','webmaster']},{k:'tag',label:'TAG',pat:['tag','tags','etiqueta','marcador','rotulo','label','grupo']},
       {k:'segmento',label:'Segmento',pat:['segmento','nicho','categoria','category','vertical']},
       {k:'email',label:'E-mail',pat:['e-mail','email','mail']},{k:'telefone',label:'Telefone/WhatsApp',pat:['whatsapp','telefone','celular','fone','phone','tel','contato']}]},
   running:{title:'Importar Campanhas Conectadas',monthly:true,
@@ -485,6 +487,8 @@ function renderPreview(){
   const fs=IMP.cfg.fields,rows=dataRows().slice(0,8);
   const show=(r,k)=>{if(k==='data'){const d=parseDate(cell(r,k));return d?d.split('-').reverse().join('/'):cell(r,k);}return cell(r,k);};
   let extra='';
+  if(IMP.type==='base'){let g=0,t=0;for(const r of dataRows()){if(!norm(cell(r,'login')))continue;t++;if(GTAG_RE.test(r.map(x=>String(x??'')).join(' | ')))g++;}
+    extra+=`<div class="msg ${g?'ok':'aviso'}">🎰 ${int(g)} de ${int(t)} afiliados têm a TAG <b>Betting/Gambling - BR</b> nesta planilha — eles vão para a tela Afiliados de Apostas.${g?'':' Se deveria haver afiliados de apostas, confira se a planilha tem a coluna de TAG.'}</div>`;}
   if(IMP.type!=='base'){
     let fora=0,tot=0;for(const r of dataRows()){const l=norm(cell(r,'login'));if(!l||isTotal(l))continue;tot++;if(!S.affiliates[keyOf(l)])fora++;}
     if(fora)extra+=`<div class="msg aviso">👥 ${int(fora)} de ${int(tot)} linhas são de afiliados que <b>não estão em Meus Afiliados</b> — elas serão desconsideradas.</div>`;
@@ -517,7 +521,8 @@ async function confirmImport(){
       const k=keyOf(login);let o=S.affiliates[k],isNew=false;
       if(!o){o=S.affiliates[k]={login,nome:'',tag:'',segmento:'',email:'',telefone:'',imp:id};isNew=true;}
       let filled=false;
-      for(const f of ['nome','tag','segmento','email','telefone']){const v=norm(cell(r,f));if(v&&!o[f]){o[f]=v;filled=true;}}
+      for(const f of ['nome','tag','segmento','email','telefone']){const v=norm(cell(r,f));if(v&&(!o[f]||(f==='tag'&&o[f]!==v))){o[f]=v;filled=true;}}
+      const g=GTAG_RE.test(r.map(x=>String(x??'')).join(' | '));if(o.gamb!==g){o.gamb=g;filled=true;}
       if(o.segmento)o.segmento.split(/[;,\/|]/).forEach(addSegmentName);
       if(touched.has(k))continue;touched.add(k);
       if(isNew)novos++;else if(filled)atual++;else exist++;
@@ -773,7 +778,7 @@ function dlApostas(){const ms=selMonths(),L=apostasRows(ms);
     {name:'Detalhe por mês',cols:[{h:'Mês',w:10},{h:'Afiliado',w:30},{h:'Login',w:20},{h:'Campanhas',w:50},{h:'Tráfego',t:'int',w:12},{h:'Conversões',t:'int',w:11},{h:'Receita (R$)',t:'money',w:15}],rows:det}],`Afiliados_Apostas_${ms[0]}_a_${ms[ms.length-1]}.xlsx`);}
 
 /* ================= RELATÓRIOS ================= */
-const sortedBase=()=>scopeKeys(selMonths());
+const sortedBase=()=>scopeKeys(selMonths()).filter(k=>!isGambling(k));
 const SIT_LEG=()=>SIT_ORDER.map(s=>({cls:'s_'+s,l:SIT[s].l,c:SIT[s].c}));
 const CAMP_LEG=[{cls:'ok',l:'Com tráfego e conversões',c:'var(--verde)'},{cls:'warn',l:'Com tráfego, sem conversões',c:'var(--amarelo)'},{cls:'bad',l:'Sem tráfego',c:'var(--vermelho)'},{cls:'none',l:'Em execução, sem registro / estatística sem campanha',c:'var(--azulc)'}];
 function rep1(ms){
@@ -790,19 +795,25 @@ function rep1(ms){
     {name:'Por mês',title:'Desempenho mês a mês',cols:[{h:'Mês',w:10},{h:'Login',w:20},{h:'Nome',w:28},{h:'Campanhas conectadas',w:40},{h:'Nº campanhas',t:'int',w:10},{h:'Tráfego',t:'int',w:12},{h:'Conversões',t:'int',w:11},{h:'Receita (R$)',t:'money',w:15}],rows:rowsM}]};
 }
 function rep2(ms){
-  const rows=[],cnt={};let g={cl:0,cv:0,com:0};
-  for(const m of ms)for(const k of sortedBase()){
-    const b=(idx().aff[k]||{})[m];if(!b)continue;const f=info(k);
-    const cks=[...new Set([...b.conn,...Object.keys(b.stat)])].map(ck=>({ck,...campStatus(b,ck)})).sort((x,y)=>y.com-x.com);
-    if(!cks.length)continue;
-    for(const c of cks){rows.push({c:[mLabel(m),f.nome,f.login,campName(c.ck),campSeg(c.ck),c.running?'Sim':'Não',c.inStats?c.cliques:'',c.inStats?c.conv:'',c.inStats?c.com:'',c.st[0]],cls:c.st[1],grp:m+'|'+k});
-      const x=cnt[c.st[0]]||(cnt[c.st[0]]={n:0,aff:new Set(),com:0,cls:c.st[1]});x.n++;x.aff.add(k);x.com+=c.com;}
-    rows.push({c:[mLabel(m),f.nome,f.login,'TOTAL DO AFILIADO NO MÊS','','',b.cl,b.cv,b.com,''],cls:'total',grp:m+'|'+k});g.cl+=b.cl;g.cv+=b.cv;g.com+=b.com;
+  const I=idx(),n=ms.length,rows=[],det=[],G={cl:0,cv:0,com:0,m:ms.map(()=>({cl:0,com:0}))};
+  for(const k of sortedBase()){
+    const f=info(k),a=I.aff[k]||{},camps=new Set(),per=[];let cl=0,cv=0,com=0;
+    ms.forEach((m,j)=>{const b=a[m];const x={cl:b?b.cl:0,com:b?b.com:0};per.push(x.cl,x.com);G.m[j].cl+=x.cl;G.m[j].com+=x.com;
+      if(!b)return;cl+=b.cl;cv+=b.cv;com+=b.com;b.conn.forEach(c=>camps.add(c));
+      for(const [ck,st] of Object.entries(b.stat))if(ck){camps.add(ck);const cs=campStatus(b,ck);det.push({c:[mLabel(m),f.nome||f.login,f.login,campName(ck),campSeg(ck),st.cl,st.cv,st.com,cs.st[0]],cls:cs.st[1]});}});
+    if(!camps.size&&!cl&&!com)continue;
+    const sit=classify(agg(k,ms),n);
+    rows.push({c:[f.nome||f.login,f.login,[...camps].map(campName).sort((x,y)=>x.localeCompare(y,'pt-BR')).join(', '),camps.size,...per,cl,cv,com,SIT[sit].l],cls:'s_'+sit});
+    G.cl+=cl;G.cv+=cv;G.com+=com;
   }
-  rows.push({c:['','','','TOTAL GERAL','','',g.cl,g.cv,g.com,''],cls:'grand'});
-  return {legend:CAMP_LEG,sheets:[
-    {name:'Desempenho',title:'Desempenho por Afiliado e Campanha — '+periodLabel(ms),cols:[{h:'Mês',w:10},{h:'Nome',w:28},{h:'Login',w:20},{h:'Campanha',w:34},{h:'Segmento',w:18},{h:'Conectada?',w:10},{h:'Tráfego',t:'int',w:12},{h:'Conversões',t:'int',w:11},{h:'Receita (R$)',t:'money',w:15},{h:'Situação',w:40}],rows},
-    {name:'Resumo por situação',title:'Resumo por situação',cols:[{h:'Situação',w:46},{h:'Campanhas (afiliado × campanha)',t:'int',w:18},{h:'Afiliados',t:'int',w:12},{h:'Receita (R$)',t:'money',w:15}],rows:Object.entries(cnt).map(([s,x])=>({c:[s,x.n,x.aff.size,x.com],cls:x.cls}))}]};
+  rows.sort((a,b)=>b.c[b.c.length-2]-a.c[a.c.length-2]);
+  rows.push({c:['TOTAL GERAL','','','',...G.m.flatMap(x=>[x.cl,x.com]),G.cl,G.cv,G.com,''],cls:'grand'});
+  const cols=[{h:'Afiliado',w:28},{h:'Login',w:20},{h:'Campanhas',w:40},{h:'Nº campanhas',t:'int',w:10},
+    ...ms.flatMap(m=>[{h:'Tráfego '+mLabel(m),t:'int',w:12},{h:'Receita '+mLabel(m),t:'money',w:15}]),
+    {h:'TOTAL tráfego',t:'int',w:13},{h:'TOTAL conversões',t:'int',w:12},{h:'TOTAL receita (R$)',t:'money',w:16},{h:'Situação',w:24}];
+  const sheets=[{name:'Desempenho',title:'Desempenho por Afiliado — '+periodLabel(ms),note:'Uma linha por afiliado: campanhas, tráfego e receita de cada mês e o total do afiliado nas últimas colunas. Ordenado pela receita total.',cols,rows}];
+  if(det.length)sheets.push({name:'Detalhe por campanha',title:'Detalhe por campanha (quando a Base de Estatísticas traz a campanha)',cols:[{h:'Mês',w:10},{h:'Afiliado',w:28},{h:'Login',w:20},{h:'Campanha',w:34},{h:'Segmento',w:18},{h:'Tráfego',t:'int',w:12},{h:'Conversões',t:'int',w:11},{h:'Receita (R$)',t:'money',w:15},{h:'Situação da campanha',w:34}],rows:det});
+  return {legend:SIT_LEG(),sheets};
 }
 function rep3(ms,log){
   const P=periodData(ms),rows=[],n=ms.length;let logged=0;
@@ -829,9 +840,10 @@ function rep4(ms){
     {name:'Estatística sem campanha',title:`3. Com estatísticas, mas sem campanha conectada (${L3.length})`,cols:[...c2,{h:'Tráfego',t:'int',w:12},{h:'Receita (R$)',t:'money',w:15}],rows:L3},
     {name:'Fora da gestão',title:`4. Logins desconsiderados nas importações — não estão em Meus Afiliados (${L4.length})`,cols:[{h:'Login',w:24},{h:'Base',w:22},{h:'Arquivo',w:30},{h:'Importado em',w:14}],rows:L4}]};
 }
+const REPORT_NOTE='<div class="msg ok">Os relatórios não incluem afiliados de apostas (TAG Betting/Gambling - BR). Eles ficam na tela Afiliados de Apostas.</div>';
 const REPORTS=[
   {title:'Relatório 1 — Consolidado dos Afiliados',desc:'Cruzamento das 3 bases: cada afiliado com contatos, campanhas conectadas, tráfego, receita, situação e tendência.',build:rep1,file:'Relatorio1_Consolidado'},
-  {title:'Relatório 2 — Desempenho por Afiliado e Campanha',desc:'Mês a mês, cada campanha de cada afiliado com tráfego, receita e situação.',build:rep2,file:'Relatorio2_Desempenho'},
+  {title:'Relatório 2 — Desempenho por Afiliado e Campanha',desc:'Uma linha por afiliado: campanhas, tráfego e receita de cada mês e o total do afiliado em colunas.',build:rep2,file:'Relatorio2_Desempenho'},
   {title:'Relatório 3 — Oportunidades de Campanhas',desc:'As 5 campanhas mais indicadas para cada afiliado, com base no que os outros afiliados da sua gestão rodam.',build:rep3,file:'Relatorio3_Oportunidades'},
   {title:'Relatório 4 — Divergências entre as Bases',desc:'Afiliados sem campanhas, sem estatísticas e logins desconsiderados por não estarem em Meus Afiliados.',build:rep4,file:'Relatorio4_Divergencias'},
 ];
@@ -849,13 +861,13 @@ function renderReport(){
   const leg=r.legend?`<div class="legend"><small>Clique numa cor para listar só esses: </small>${r.legend.map(l=>`<button class="${RFIL.cls===l.cls?'on':''}" style="background:${l.c}" onclick="RFIL.cls=RFIL.cls==='${l.cls}'?'':'${l.cls}';renderReport()">${esc(l.l)}</button>`).join('')}${RFIL.cls?`<button class="sec mini" onclick="RFIL.cls='';renderReport()">✕ Mostrar todos</button>`:''}</div>`:'';
   const filt=sh=>{if(!RFIL.cls||!sh.rows.some(x=>x.cls===RFIL.cls))return sh;
     const keep=sh.rows.filter(x=>x.cls===RFIL.cls);return {...sh,title:sh.title+' — filtro: '+r.legend.find(l=>l.cls===RFIL.cls).l,rows:keep};};
-  $('#repOut').innerHTML=`<div class="card mt"><h2>${REPORTS[i].title} — ${periodLabel(selMonths())}</h2>${leg}${r.sheets.map(s=>renderSheet(filt(s))).join('')}
+  $('#repOut').innerHTML=`<div class="card mt"><h2>${REPORTS[i].title} — ${periodLabel(selMonths())}</h2>${REPORT_NOTE}${leg}${r.sheets.map(s=>renderSheet(filt(s))).join('')}
   <div class="row mt"><button onclick="dlReport(${i})">⬇ Baixar Excel${RFIL.cls?' (só o filtro)':''}</button></div></div>`;
 }
 function renderSheet(sh,lim=500){
   const fmt=(v,t)=>v===''||v==null?'':t==='money'?brl(v):t==='int'?int(v):esc(v);
   return `<h3>${esc(sh.title||sh.name)}</h3>${sh.note?`<p class="help">${esc(sh.note)}</p>`:''}${sh.rows.length>lim?`<p class="help">Mostrando ${lim} de ${int(sh.rows.length)} linhas. Baixe o Excel para ver tudo.</p>`:''}
-  ${sh.rows.length?`<div class="tw"><table><tr>${sh.cols.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr>${sh.rows.slice(0,lim).map(r=>`<tr class="${r.cls||''}">${r.c.map((v,i)=>`<td class="${sh.cols[i]&&sh.cols[i].t?'num':''}">${fmt(v,sh.cols[i]&&sh.cols[i].t)}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="help">Nenhum registro.</p>'}`;
+  ${sh.rows.length?`<div class="tw"><table><tr>${sh.cols.map(c=>`<th style="min-width:${Math.min(c.w||10,34)*7}px">${esc(c.h)}</th>`).join('')}</tr>${sh.rows.slice(0,lim).map(r=>`<tr class="${r.cls||''}">${r.c.map((v,i)=>{const c=sh.cols[i]||{};return `<td class="${c.t?'num':''}"${/^TOTAL/.test(c.h||'')?' style="font-weight:700"':''}>${fmt(v,c.t)}</td>`;}).join('')}</tr>`).join('')}</table></div>`:'<p class="help">Nenhum registro.</p>'}`;
 }
 async function dlReport(i){
   const ms=selMonths();let r=RCUR&&RCUR.i===i?RCUR.r:await buildRep(i);
@@ -947,7 +959,7 @@ async function wipe(){if(!confirm('Apagar TODOS os dados deste navegador?'))retu
 const SENHA_HASH='e2dfb31b76e3a5ffff29da14498d15d007414dc737881df714a659817cc1418d';
 async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 function viewLogin(){
-  $('#btnInicio').style.display=$('#btnSair').style.display=$('#rodape').style.display='none';
+  $('#btnInicio').style.display=$('#btnSair').style.display='none';
   app.innerHTML=`<div class="card login"><h2>🔒 AFILIADOS ROSANA</h2><p class="help">Digite a senha para acessar o sistema.</p>
   <form onsubmit="event.preventDefault();checarSenha()"><input type="password" id="senha" placeholder="Senha" autocomplete="current-password"><button>Entrar</button></form><div id="senhaMsg"></div></div>`;
   $('#senha').focus();
@@ -957,7 +969,7 @@ async function checarSenha(){
   if(h===SENHA_HASH){try{sessionStorage.setItem('ar_ok','1');}catch(e){}entrar();}
   else{$('#senhaMsg').innerHTML='<div class="msg erro">Senha incorreta.</div>';$('#senha').value='';$('#senha').focus();}
 }
-function entrar(){$('#btnInicio').style.display=$('#btnSair').style.display='';$('#rodape').style.display='';viewHome();}
+function entrar(){$('#btnInicio').style.display=$('#btnSair').style.display='';viewHome();}
 function sair(){try{sessionStorage.removeItem('ar_ok');}catch(e){}viewLogin();}
 
 /* ================= INÍCIO ================= */
