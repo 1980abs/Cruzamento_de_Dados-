@@ -128,7 +128,7 @@ function num(v){
 }
 const TOTAL_WORDS=['total','totais','total geral','subtotal','soma','итого','всего'];
 const isTotal=s=>TOTAL_WORDS.includes(keyOf(s));
-function ensureCampaign(ck,nome){if(!S.campaigns[ck])S.campaigns[ck]={nome,segmento:''};}
+function ensureCampaign(ck,nome){if(ck&&!S.campaigns[ck])S.campaigns[ck]={nome,segmento:''};}
 function addSegmentName(s){s=norm(s);if(s&&!S.segments.some(x=>keyOf(x)===keyOf(s)))S.segments.push(s);}
 const campSeg=ck=>(S.campaigns[ck]&&S.campaigns[ck].segmento)||'';
 function info(k){
@@ -136,7 +136,7 @@ function info(k){
   return {nome:b.nome||'',seg:b.segmento||'',email:c.email||b.email||'',tel:c.telefone||b.telefone||'',inBase:!!S.affiliates[k]};
 }
 function status(c){
-  if(!c.inStats)return ['Em execução, sem registro nas estatísticas','none'];
+  if(!c.inStats)return c.semCampStats?['Em execução (estatísticas do mês vieram sem campanha)','none']:['Em execução, sem registro nas estatísticas','none'];
   if(c.cliques>0&&c.conv>0)return ['Com tráfego e conversões','ok'];
   if(c.cliques>0)return ['Com tráfego, sem conversões','warn'];
   if(c.conv>0)return ['Com conversões, sem tráfego registrado','ok'];
@@ -180,10 +180,10 @@ const IMPORT_CFG={
     fields:[F_LOGIN,F_CAMP]},
   stats:{title:'Importar Estatísticas do Mês',monthly:true,
     help:'Planilha de estatísticas do mês. Colunas: login, campanha, tráfego/cliques, conversões e valor da comissão. Se houver coluna de data, cada dia vira um registro próprio e o mês é identificado pela própria data. A importação é acumulativa: cada registro tem uma chave única (login + campanha + data/mês). Registros novos são acrescentados; se a mesma chave chegar com números diferentes, ela é atualizada (sem duplicar); nada é apagado. Dica: importe sempre o mesmo tipo de relatório (sempre com data, ou sempre sem data).',
-    fields:[F_LOGIN,F_CAMP,{k:'cliques',label:'Tráfego/cliques',pat:['cliques','clique','clicks','click','trafego','visitas','visits','hits']},
-      {k:'conv',label:'Conversões',pat:['conversoes','conversao','convers','conversions','acoes','actions','leads','vendas','pedidos']},
+    fields:[F_LOGIN,{...F_CAMP,req:false,label:'Nome da campanha (opcional)'},{k:'cliques',label:'Tráfego/cliques',pat:['cliques','clique','clicks','click','trafego','visitas','visits','hits']},
+      {k:'conv',label:'Conversões',pat:['conversoes','conversao','convers','conversions','acoes','actions','leads','vendas','pedidos','aprovad','confirmad','orders','sales','transac']},
       {k:'com',label:'Valor da comissão',pat:['comissao','comiss','commission','payout','ganho','remuneracao','receita','valor','revenue']},
-      {k:'data',label:'Data (opcional)',pat:['data','date','dia','day']}]},
+      {k:'data',label:'Data ou mês (opcional)',pat:['data','date','dia','day','mes','month','periodo','period']}]},
 };
 let IMP=null;
 function viewImport(type){
@@ -245,7 +245,14 @@ function renderMapping(){
 }
 function renderPreview(){
   const fs=IMP.cfg.fields,rows=dataRows().slice(0,8);
-  $('#impPrev').innerHTML=`<div class="tw"><table><tr>${fs.map(f=>`<th>${f.label}</th>`).join('')}</tr>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(cell(r,f.k))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const show=(r,k)=>{if(k==='data'){const d=parseDate(cell(r,k));return d?d.split('-').reverse().join('/'):cell(r,k);}return cell(r,k);};
+  let extra='';
+  if(IMP.cfg.monthly&&IMP.map.data>=0){
+    const ms={};let bad=0;for(const r of dataRows()){if(!norm(cell(r,'login')))continue;const d=parseDate(cell(r,'data'));if(d)ms[d.slice(0,7)]=(ms[d.slice(0,7)]||0)+1;else bad++;}
+    const lst=Object.keys(ms).sort();
+    extra=`<div class="msg aviso">📅 Pela coluna de data, os registros vão para: <b>${lst.map(m=>`${mLabel(m)} (${int(ms[m])} linhas)`).join(', ')||'—'}</b>${bad?` · ${int(bad)} linhas sem data válida vão para o mês escolhido acima`:''}.<br><small>Se a planilha é de outro mês, escolha <b>(não usar)</b> em “Data ou mês” e o sistema usa o mês de referência escolhido acima.</small></div>`;
+  }
+  $('#impPrev').innerHTML=extra+`<div class="tw"><table><tr>${fs.map(f=>`<th>${f.label}</th>`).join('')}</tr>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(show(r,f.k))}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 function parseDate(v){
   if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);
@@ -287,10 +294,10 @@ async function confirmImport(){
   }else{
     const useDate=IMP.map.data>=0,batch={};
     for(const r of dataRows()){
-      const login=norm(cell(r,'login')),camp=norm(cell(r,'campanha'));
-      if(!login||!camp||isTotal(login)){ign++;continue;}
+      const login=norm(cell(r,'login')),camp=norm(cell(r,'campanha'))||'(sem campanha informada)';
+      if(!login||isTotal(login)){ign++;continue;}
       const data=useDate?parseDate(cell(r,'data')):'',mm=data?data.slice(0,7):m;
-      const lk=keyOf(login),ck=keyOf(camp),key=lk+'||'+ck+'||'+data;ensureCampaign(ck,camp);
+      const lk=keyOf(login),ck=camp==='(sem campanha informada)'?'':keyOf(camp),key=lk+'||'+ck+'||'+data;ensureCampaign(ck,camp);
       const b=(batch[mm]=batch[mm]||{}),x=b[key]||(b[key]={loginKey:lk,login,campKey:ck,campanha:camp,data,cliques:0,conv:0,com:0});
       x.cliques+=num(cell(r,'cliques'));x.conv+=num(cell(r,'conv'));x.com+=num(cell(r,'com'));
     }
@@ -360,6 +367,7 @@ function monthData(m){
   for(const [k,a] of Object.entries(S.affiliates))get(k,a.login);
   for(const r of vals(M.running))camp(get(r.loginKey,r.login),r).running=true;
   for(const r of vals(M.stats)){const c=camp(get(r.loginKey,r.login),r);c.inStats=true;c.cliques+=r.cliques;c.conv+=r.conv;c.com+=r.com;}
+  for(const a of Object.values(A))markSemCamp(a.camps);
   return {A,M,hasRun:!!M.running,hasStats:!!M.stats};
 }
 const affName=a=>info(a.k).nome||a.login;
@@ -370,6 +378,7 @@ function missingWarn(d){
   if(!Object.keys(S.affiliates).length)w.push('a Base Geral de Afiliados');
   return w.length?`<div class="msg aviso">⚠ Ainda não foram importadas ${w.join(' e ')} ${d.hasRun&&d.hasStats?'':'deste mês'}. O relatório pode ficar incompleto.</div>`:'';
 }
+const markSemCamp=cs=>{if(cs[''])for(const c of Object.values(cs))c.semCampStats=true;};
 const sum=(arr,f)=>arr.reduce((s,x)=>s+(+f(x)||0),0);
 
 /* Relatório 1 */
@@ -399,7 +408,7 @@ function rep2(m){
     rows.push({c:[f.nome,a.login,'TOTAL DO AFILIADO','',t.cl,t.cv,t.cm,''],cls:'total'});gt.cl+=t.cl;gt.cv+=t.cv;gt.cm+=t.cm;
   }
   rows.push({c:['','','TOTAL GERAL DO MÊS','',gt.cl,gt.cv,gt.cm,''],cls:'grand'});
-  const order=[['Com tráfego e conversões','ok'],['Com conversões, sem tráfego registrado','ok'],['Com tráfego, sem conversões','warn'],['Sem tráfego','bad'],['Em execução, sem registro nas estatísticas','none']];
+  const order=[['Com tráfego e conversões','ok'],['Com conversões, sem tráfego registrado','ok'],['Com tráfego, sem conversões','warn'],['Sem tráfego','bad'],['Em execução, sem registro nas estatísticas','none'],['Em execução (estatísticas do mês vieram sem campanha)','none']];
   const srows=order.filter(([s])=>cnt[s]).map(([s,cls])=>({c:[s,cnt[s].n,cnt[s].aff.size,cnt[s].com],cls}));
   return {sheets:[{name:'Desempenho',title:'Desempenho por Afiliado e Campanha — '+mLabel(m),cols,rows},
     {name:'Resumo por situação',title:'Resumo por situação',cols:[{h:'Situação',w:40},{h:'Campanhas (afiliado × campanha)',t:'int',w:18},{h:'Afiliados',t:'int',w:12},{h:'Comissão (R$)',t:'money',w:15}],rows:srows}],
@@ -551,6 +560,7 @@ function affHistory(k){
     const camp=r=>camps[r.campKey]||(camps[r.campKey]={campKey:r.campKey,campanha:(S.campaigns[r.campKey]||{}).nome||r.campanha,running:false,inStats:false,cliques:0,conv:0,com:0});
     for(const r of vals(M.running))if(r.loginKey===k)camp(r).running=true;
     for(const r of vals(M.stats))if(r.loginKey===k){const c=camp(r);c.inStats=true;c.cliques+=r.cliques;c.conv+=r.conv;c.com+=r.com;}
+    markSemCamp(camps);
     const cs=Object.values(camps).sort((x,y)=>y.com-x.com||x.campanha.localeCompare(y.campanha,'pt-BR'));
     if(cs.length)out.push({m,cs,cl:sum(cs,c=>c.cliques),cv:sum(cs,c=>c.conv),cm:sum(cs,c=>c.com),comRes:cs.filter(c=>c.conv>0).length});
   }
