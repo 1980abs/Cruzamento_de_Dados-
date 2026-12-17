@@ -167,7 +167,7 @@ function info(k){
   const b=S.affiliates[k]||{},c=S.contacts[k]||{};
   return {login:b.login||k,nome:b.nome||'',tag:b.tag||'',seg:b.segmento||'',email:c.email||b.email||'',tel:c.telefone||b.telefone||''};
 }
-const isGambling=k=>{const a=S.affiliates[k];return !!a&&/gambling\s*-?\s*br/i.test((a.tag||'')+' '+(a.segmento||''));};
+const isGambling=k=>{const a=S.affiliates[k];return !!a&&/(gambl\w*|betting)\s*-\s*br/i.test((a.tag||'')+' '+(a.segmento||''));};
 const affName=k=>info(k).nome||info(k).login;
 const sum=(arr,f)=>arr.reduce((s,x)=>s+(+f(x)||0),0);
 function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=Math.floor(s.length/2);return s.length%2?s[h]:(s[h-1]+s[h])/2;}
@@ -211,35 +211,63 @@ function trend(k,ms){
 }
 const pill=(txt,c)=>`<span class="pill" style="background:${c}">${esc(txt)}</span>`;
 
-/* ================= ÍNDICE (cruzamento das 3 bases) ================= */
-let IDX=null;const invalidate=()=>{IDX=null;};
-function idx(){
-  if(IDX)return IDX;
-  const base=S.affiliates,aff={},campAff={};
+/* ================= ÍNDICE (cruzamento das 3 bases) =================
+   Dois modos: GERAL (relação e relatórios) e APOSTAS (tela de apostas e afiliados de apostas).
+   No modo geral, afiliado de apostas só entra com campanhas que NÃO são de apostas. */
+let IDXS=null,FULL=false;const invalidate=()=>{IDXS=null;};
+const GAMB_RE=/aposta|gambl|betting|cassino|casino|bingo|slot|poker|loteria|(^|[^a-z])bet|bet($|[^a-z])/;
+function buildIdx(useRec){
+  const aff={},campAff={};
   const BM=(k,m)=>{const a=aff[k]||(aff[k]={});return a[m]||(a[m]={cl:0,cv:0,com:0,hasStats:false,conn:new Set(),stat:{}});};
   for(const [m,M] of Object.entries(S.months)){
     const ca=campAff[m]={};
-    for(const r of vals(M.running)){if(!base[r.loginKey])continue;BM(r.loginKey,m).conn.add(r.campKey);(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
-    for(const r of vals(M.stats)){if(!base[r.loginKey])continue;const b=BM(r.loginKey,m);b.hasStats=true;b.cl+=r.cliques;b.cv+=r.conv;b.com+=r.com;
-      const s=b.stat[r.campKey]||(b.stat[r.campKey]={cl:0,cv:0,com:0});s.cl+=r.cliques;s.cv+=r.conv;s.com+=r.com;
+    for(const r of vals(M.running)){if(!useRec(r))continue;BM(r.loginKey,m).conn.add(r.campKey);(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
+    for(const r of vals(M.stats)){if(!useRec(r))continue;const b=BM(r.loginKey,m);b.hasStats=true;b.cl+=r.cliques;b.cv+=r.conv;b.com+=r.com;
+      const x=b.stat[r.campKey]||(b.stat[r.campKey]={cl:0,cv:0,com:0});x.cl+=r.cliques;x.cv+=r.conv;x.com+=r.com;
       if(r.campKey)(ca[r.campKey]=ca[r.campKey]||new Set()).add(r.loginKey);}
   }
-  IDX={aff,campAff,cache:{},pd:{},ctx:{}};return IDX;
+  return {aff,campAff,cache:{},pd:{},ctx:{},keys:{}};
 }
+function buildAll(){
+  const base=S.affiliates,G={};for(const k in base)G[k]=isGambling(k);
+  // campanha de apostas: segmento de apostas; ou nome de apostas; ou rodada só por afiliados de apostas
+  const runners={};
+  for(const M of Object.values(S.months))for(const r of [...vals(M.running),...vals(M.stats)])if(base[r.loginKey]&&r.campKey)(runners[r.campKey]=runners[r.campKey]||new Set()).add(r.loginKey);
+  const GC={};
+  for(const ck of new Set([...Object.keys(runners),...Object.keys(S.campaigns)])){
+    const seg=campSeg(ck);
+    if(seg)GC[ck]=GAMB_RE.test(hnorm(seg));
+    else if(GAMB_RE.test(hnorm(campName(ck))))GC[ck]=true;
+    else{const rs=runners[ck];GC[ck]=!!rs&&rs.size>0&&[...rs].every(k=>G[k]);}
+  }
+  IDXS={G,GC,
+    full:buildIdx(r=>!!base[r.loginKey]),
+    gen:buildIdx(r=>!!base[r.loginKey]&&(!G[r.loginKey]||(r.campKey!==''&&!GC[r.campKey])))};
+}
+function idx(){if(!IDXS)buildAll();return FULL?IDXS.full:IDXS.gen;}
+const isGambCamp=ck=>{if(!IDXS)buildAll();return !!IDXS.GC[ck];};
+function withMode(full,fn){const o=FULL;FULL=full;try{return fn();}finally{FULL=o;}}
 const allMonths=()=>Object.keys(S.months).sort();
 function agg(k,ms){
   const key=ms.join(',')+'|'+k,I=idx();if(I.cache[key])return I.cache[key];
   const a=I.aff[k]||{},r={cl:0,cv:0,com:0,hasStats:false,conn:new Set(),camps:new Set(),stat:{}};
   for(const m of ms){const b=a[m];if(!b)continue;r.cl+=b.cl;r.cv+=b.cv;r.com+=b.com;if(b.hasStats)r.hasStats=true;
     b.conn.forEach(c=>{r.conn.add(c);r.camps.add(c);});
-    for(const [ck,s] of Object.entries(b.stat)){if(ck)r.camps.add(ck);const x=r.stat[ck]||(r.stat[ck]={cl:0,cv:0,com:0});x.cl+=s.cl;x.cv+=s.cv;x.com+=s.com;}}
+    for(const [ck,x] of Object.entries(b.stat)){if(ck)r.camps.add(ck);const y=r.stat[ck]||(r.stat[ck]={cl:0,cv:0,com:0});y.cl+=x.cl;y.cv+=x.cv;y.com+=x.com;}}
   return I.cache[key]=r;
+}
+/* Afiliados que entram no modo atual: GERAL = não-apostas + apostas com estatística de campanha não-apostas no período; APOSTAS = só afiliados de apostas */
+function scopeKeys(ms){
+  const key=ms.join(','),I=idx();if(I.keys[key])return I.keys[key];
+  const G=IDXS.G;
+  const ks=Object.keys(S.affiliates).filter(k=>FULL?G[k]:(!G[k]||agg(k,ms).hasStats));
+  return I.keys[key]=ks.sort((a,b)=>affName(a).localeCompare(affName(b),'pt-BR'));
 }
 function allTimeCamps(k){const a=idx().aff[k]||{},s=new Set();for(const b of Object.values(a)){b.conn.forEach(c=>s.add(c));Object.keys(b.stat).forEach(c=>{if(c)s.add(c);});}return s;}
 function periodData(ms){
   const key=ms.join(','),I=idx();if(I.pd[key])return I.pd[key];
   const cA={},affCamps={},affRev={},gamb={};
-  for(const k of Object.keys(S.affiliates)){const r=agg(k,ms);affCamps[k]=r.camps;affRev[k]=r.com;gamb[k]=isGambling(k);r.camps.forEach(ck=>(cA[ck]=cA[ck]||new Set()).add(k));}
+  for(const k of scopeKeys(ms)){const r=agg(k,ms);affCamps[k]=r.camps;affRev[k]=r.com;gamb[k]=isGambling(k);r.camps.forEach(ck=>(cA[ck]=cA[ck]||new Set()).add(k));}
   const campStats={};
   for(const [ck,set] of Object.entries(cA)){let g=0,ng=0,wr=0,wrc=0,hc=false;
     set.forEach(p=>{gamb[p]?g++:ng++;if(affRev[p]>0)wr++;const st=agg(p,ms).stat[ck];if(st){hc=true;if(st.com>0)wrc++;}});
@@ -249,7 +277,7 @@ function periodData(ms){
 function ctx(ms){
   const key=ms.join(','),I=idx();if(I.ctx[key])return I.ctx[key];
   const n=ms.length,act=[];
-  for(const k of Object.keys(S.affiliates)){const r=agg(k,ms);if(r.cl>0||r.com>0)act.push({k,cl:r.cl/n,com:r.com/n,rpc:r.cl>0?r.com/r.cl:0});}
+  for(const k of scopeKeys(ms)){const r=agg(k,ms);if(r.cl>0||r.com>0)act.push({k,cl:r.cl/n,com:r.com/n,rpc:r.cl>0?r.com/r.cl:0});}
   const rank={};[...act].sort((a,b)=>b.com-a.com).forEach((x,i)=>{if(x.com>0)rank[x.k]=i+1;});
   return I.ctx[key]={medCl:median(act.map(x=>x.cl)),medCom:median(act.filter(x=>x.com>0).map(x=>x.com)),medRpc:median(act.filter(x=>x.rpc>0).map(x=>x.rpc)),rank,nRank:Object.keys(rank).length,nAct:act.length};
 }
@@ -266,6 +294,7 @@ function recommend(k,ms,limit=5){
   const out=[];
   for(const ck of Object.keys(P.cA)){
     if(mine.has(ck))continue;
+    if(!FULL&&isGambCamp(ck))continue;
     const seg=campSeg(ck),match=seg&&segs.has(keyOf(seg));
     if(seg&&segs.size&&!match)continue;
     const st=P.campStats[ck];
@@ -371,7 +400,7 @@ function viewHome(){
   ${o('camps',4,'Cadastrar Campanhas e Segmentos',`${int(nC)} campanhas · ${S.segments.length} segmentos`+(semSeg?` · ${int(semSeg)} sem segmento`:''))}
   <div class="sec-t">Acompanhar e otimizar</div>
   ${o('list',5,'Relação de Afiliados','Pesquise um afiliado ou veja todos, com filtros por mês e desempenho')}
-  ${o('apostas',6,'Afiliados de Apostas',nG?`${int(nG)} afiliados com a TAG Gambling - BR`:'Afiliados com a TAG Gambling - BR')}
+  ${o('apostas',6,'Afiliados de Apostas',nG?`${int(nG)} afiliados com a TAG Betting/Gambling - BR`:'Afiliados com a TAG Betting/Gambling - BR')}
   ${o('reports',7,'Gerar Relatórios','Consolidado, desempenho por campanha, oportunidades e divergências')}
   ${o('recs',8,'Histórico de Recomendações',`${int(S.recLog.length)} recomendações registradas`)}
   </div>`;
@@ -465,13 +494,22 @@ function renderPreview(){
     const lst=Object.keys(ms).sort();
     extra+=`<div class="msg aviso">📅 Pela coluna de data, os registros vão para: <b>${lst.map(m=>`${mLabel(m)} (${int(ms[m])} linhas)`).join(', ')||'—'}</b>${bad?` · ${int(bad)} linhas sem data válida vão para o mês escolhido acima`:''}.<br><small>Se a planilha é de outro mês, escolha <b>(não usar)</b> em “Data ou mês” e o sistema usa o mês de referência escolhido acima.</small></div>`;
   }
+  const cp=campColProblem();if(cp)extra=`<div class="msg erro">⛔ ${cp} Escolha a coluna certa${IMP.type==='stats'?' ou deixe (não usar) — a campanha é opcional nas estatísticas':''}.</div>`+extra;
   $('#impPrev').innerHTML=extra+`<div class="tw"><table><tr>${fs.map(f=>`<th>${f.label}</th>`).join('')}</tr>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(show(r,f.k))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+const looksNum=v=>typeof v==='number'||v instanceof Date||/^\s*[\d.,\/\-]+\s*$/.test(String(v??''));
+function campColProblem(){
+  const i=IMP.map.campanha;if(i==null||i<0||IMP.type==='base')return '';
+  if(IMP.map.data>=0&&IMP.map.data===i)return 'A mesma coluna foi escolhida para Campanha e para Data.';
+  let n=0,num=0;for(const r of dataRows()){const v=r[i];if(v===''||v==null)continue;n++;if(looksNum(v))num++;}
+  return n&&num/n>0.5?`A coluna escolhida para Campanha tem números ou datas (ex.: ${esc(String(dataRows().find(r=>looksNum(r[i])&&r[i]!=='')?.[i]))}), não nomes de campanha.`:'';
 }
 const same=(a,b)=>Math.abs(a.cliques-b.cliques)<1e-9&&Math.abs(a.conv-b.conv)<1e-9&&Math.abs(a.com-b.com)<0.005;
 async function confirmImport(){
   const {type,cfg}=IMP;
   const miss=cfg.fields.filter(f=>f.req&&!(IMP.map[f.k]>=0));
   if(miss.length)return alert('Escolha a coluna de: '+miss.map(f=>f.label).join(', '));
+  const cp=campColProblem();if(cp)return alert(cp.replace(/<[^>]+>/g,'')+'\n\nEscolha a coluna certa'+(type==='stats'?' ou deixe (não usar).':'.'));
   let m=null;if(cfg.monthly){m=$('#impMonth').value;if(!m)return alert('Escolha o mês de referência.');}
   const id='imp'+Date.now();let ign=0,novos=0,atual=0,exist=0;const months=new Set(),touched=new Set(),fora=new Set();
   if(type==='base'){
@@ -517,7 +555,7 @@ async function confirmImport(){
   let msg=`${months.size?`<b>Mês(es):</b> ${[...months].sort().map(mLabel).join(', ')}<br>`:''}<b>${int(novos)}</b> registros novos acrescentados<br>`+
     (type==='running'?'':`<b>${int(atual)}</b> ${type==='base'?'completados (campos que estavam vazios)':'atualizados (mesmo registro, números novos)'}<br>`)+`<b>${int(exist)}</b> já existiam e foram mantidos`;
   if(fora.size)msg+=`<br>👥 <b>${int(fora.size)}</b> afiliado(s) que não estão em Meus Afiliados foram desconsiderados <details><summary>ver logins</summary><small>${[...fora].slice(0,300).map(esc).join(', ')}${fora.size>300?' …':''}</small></details>`;
-  if(type==='base'){const nG=Object.keys(S.affiliates).filter(isGambling).length;msg+=`<br>🎰 ${int(nG)} afiliados com a TAG Gambling - BR.`;}
+  if(type==='base'){const nG=Object.keys(S.affiliates).filter(isGambling).length;msg+=`<br>🎰 ${int(nG)} afiliados com a TAG Betting/Gambling - BR.`;}
   app.innerHTML=`<div class="card"><h2>${cfg.title}</h2><div class="msg ok">✔ Importação concluída. Nenhum dado anterior foi apagado.<br>${msg}${ign?`<br><small>${int(ign)} linhas vazias, de total ou sem login/campanha foram ignoradas.</small>`:''}</div>
   <div class="row"><button onclick="go('home')">Voltar ao início</button><button class="sec" onclick="go('list')">Ver Relação de Afiliados</button></div></div>${importLog(type)}`;
 }
@@ -583,10 +621,10 @@ async function delCamp(i){const [k,c]=CAMP_LIST[i];if(!confirm(`Excluir a campan
 async function bulkSeg(){const v=$('#bulkSeg').value,list=filteredCamps();if(!list.length)return;if(!confirm(`Definir o segmento "${v||'(sem segmento)'}" para ${list.length} campanhas listadas?`))return;list.forEach(([k,c])=>c.segmento=v);await saveAll();renderCampTable();}
 
 /* ================= RELAÇÃO DE AFILIADOS ================= */
-let LF={q:'',sit:'',tr:'',sort:'com',dir:-1,ap:false,lim:200},LROWS=[],LALL=[];
+let LF={q:'',sit:'',tr:'',sort:'com',dir:-1,ap:true,lim:200},LROWS=[],LALL=[];
 function listData(ms){
   const n=ms.length;
-  return Object.entries(S.affiliates).map(([k,a])=>{const r=agg(k,ms);return {k,login:a.login,nome:a.nome||'',g:isGambling(k),r,sit:classify(r,n),t:trend(k,ms)};});
+  return scopeKeys(ms).map(k=>{const a=S.affiliates[k],r=agg(k,ms);return {k,login:a.login,nome:a.nome||'',g:isGambling(k),r,sit:classify(r,n),t:trend(k,ms)};});
 }
 function noData(title){app.innerHTML=`<div class="card"><h2>${title}</h2><div class="msg aviso">Importe primeiro <b>Meus Afiliados</b> e a <b>Base de Estatísticas</b>.</div><button onclick="go('home')">Voltar ao início</button></div>`;}
 function critBox(cb){
@@ -603,14 +641,13 @@ async function saveCrit(cb){S.meta.crit={cliques:Math.max(1,+$('#cCl').value||10
 function viewList(){
   if(!Object.keys(S.affiliates).length)return noData('Relação de Afiliados');
   const ms=selMonths();LALL=listData(ms);
-  const base=LALL.filter(x=>LF.ap||!x.g),nG=LALL.length-LALL.filter(x=>!x.g).length;
+  const base=LALL,nG=LALL.filter(x=>x.g).length;
   const cnt={},tcnt={};base.forEach(x=>{cnt[x.sit]=(cnt[x.sit]||0)+1;tcnt[x.t.k]=(tcnt[x.t.k]||0)+1;});
   app.innerHTML=`<div class="card"><h2>Relação de Afiliados</h2>${monthPicker('viewList')}
-  <p class="help">Clique em uma situação para listar só esses afiliados. Clique de novo para ver todos.</p>
+  <p class="help">Clique em uma situação para listar só esses afiliados. Clique de novo para ver todos. Afiliados de apostas ficam na tela própria${nG?` — ${int(nG)} aparecem aqui (🎰) só porque também rodam campanhas que não são de apostas`:''}.</p>
   <div class="sumcards">${SIT_ORDER.map(s=>`<button class="sc ${LF.sit===s?'on':''}" style="border-left:7px solid ${SIT[s].c}" onclick="LF.sit=LF.sit==='${s}'?'':'${s}';viewList()"><b>${int(cnt[s]||0)}</b>${SIT[s].l}</button>`).join('')}</div>
   <div class="row"><input id="lq" placeholder="🔍 Pesquisar afiliado por nome ou login" value="${esc(LF.q)}" style="flex:1;min-width:260px;font-size:16px" oninput="LF.q=this.value;LF.lim=200;renderList()">
   <select onchange="LF.tr=this.value;renderList()"><option value="">Tendência: todas</option>${Object.keys(TR).map(t=>`<option value="${t}" ${LF.tr===t?'selected':''}>${TR[t].l} (${int(tcnt[t]||0)})</option>`).join('')}</select>
-  <label><input type="checkbox" ${LF.ap?'checked':''} onchange="LF.ap=this.checked;viewList()"> Incluir apostas (${int(nG)})</label>
   <button class="sec" onclick="dlList()">⬇ Baixar Excel</button></div>
   ${critBox('viewList')}<div id="lt" class="mt"></div></div>`;
   renderList();
@@ -639,8 +676,8 @@ function dlList(){
 }
 
 /* ================= CONSULTA INDIVIDUAL ================= */
-let CUR=null;
-function openAff(k){CUR=k;go('aff');}
+let CUR=null,AFFMODE=false;
+function openAff(k,full){CUR=k;AFFMODE=!!full;go('aff');}
 function affHistory(k){
   const a=idx().aff[k]||{};
   return Object.keys(a).sort().map(m=>{const b=a[m],camps=new Set([...b.conn,...Object.keys(b.stat).filter(Boolean)]);return {m,cl:b.cl,cv:b.cv,com:b.com,nc:camps.size,camps,b};});
@@ -678,13 +715,18 @@ function affData(k){
 }
 async function viewAff(){
   const k=CUR;if(!k||!S.affiliates[k])return go('list');
+  const o=withMode(AFFMODE,()=>affHtml(k));app.innerHTML=o.html;
+  if(o.logged)await saveKey('recLog');
+}
+function affHtml(k){
   const f=info(k),D=affData(k),g=isGambling(k),c=S.contacts[k]||{};
-  if(logRecs(k,D.recs,D.ms))await saveKey('recLog');
+  const logged=logRecs(k,D.recs,D.ms);
   const X=ctx(D.ms);
-  app.innerHTML=`<div class="card"><div class="row"><button class="sec mini" onclick="go('list')">← Voltar à relação</button><h2 style="margin:0">${esc(f.nome||f.login)} ${g?'🎰':''}</h2>
+  const aviso=g&&!AFFMODE?`<div class="msg aviso">🎰 Afiliado de apostas: aqui aparecem só as campanhas que não são de apostas. O registro completo dele fica na tela <a href="#" onclick="openAff(CUR,true);return false">Afiliados de Apostas</a>.</div>`:g?`<div class="msg aviso">🎰 Registro completo do afiliado de apostas (todas as campanhas).</div>`:'';
+  return {logged,html:`<div class="card"><div class="row"><button class="sec mini" onclick="go('${AFFMODE?'apostas':'list'}')">← Voltar ${AFFMODE?'a Apostas':'à relação'}</button><h2 style="margin:0">${esc(f.nome||f.login)} ${g?'🎰':''}</h2>
   <button style="margin-left:auto" onclick="dlAff()">⬇ Baixar relatório do afiliado (Excel)</button></div>
   <div class="kv mt"><div><b>Login</b>${esc(f.login)}</div><div><b>Nome</b>${esc(f.nome||'—')}</div><div><b>TAG</b>${esc(f.tag||'—')}</div><div><b>Segmento</b>${esc(f.seg||'—')}</div></div>
-  <div class="row mt"><input id="cEmail" placeholder="E-mail" value="${esc(c.email||f.email)}" style="min-width:230px"><input id="cTel" placeholder="Telefone/WhatsApp" value="${esc(c.telefone||f.tel)}"><button class="mini" onclick="saveContact()">Salvar contatos</button><span id="cMsg"></span></div></div>
+  <div class="row mt"><input id="cEmail" placeholder="E-mail" value="${esc(c.email||f.email)}" style="min-width:230px"><input id="cTel" placeholder="Telefone/WhatsApp" value="${esc(c.telefone||f.tel)}"><button class="mini" onclick="saveContact()">Salvar contatos</button><span id="cMsg"></span></div>${aviso}</div>
   <div class="card mt">${monthPicker('viewAff')}
   <div class="kv"><div><b>Período</b>${periodLabel(D.ms)}</div><div><b>Situação</b>${pill(SIT[D.sit].l,SIT[D.sit].c)}</div><div><b>Tendência</b>${pill(D.t.t,TR[D.t.k].c)}</div>
   <div><b>Tráfego</b>${int(D.r.cl)} cliques</div><div><b>Conversões</b>${int(D.r.cv)}</div><div><b>Receita</b>${brl(D.r.com)}</div><div><b>Receita média/mês</b>${brl(D.r.com/D.n)}</div>
@@ -696,10 +738,11 @@ async function viewAff(){
   ${D.recs.length?`<div class="tw"><table><tr><th>#</th><th>Campanha recomendada</th><th>Segmento</th><th>Afiliados rodando</th><th>Com receita</th><th>Por que</th></tr>${D.recs.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.nome)}</b></td><td>${esc(x.seg)}</td><td class="num">${x.total}</td><td class="num">${x.withRev}</td><td>${esc(x.motivo)}</td></tr>`).join('')}</table></div>`:'<p class="help">Nenhuma campanha para recomendar neste período (importe as Campanhas Conectadas).</p>'}</div>
   <div class="card mt"><h3 style="margin-top:0">Histórico de desempenho (todos os meses)</h3>
   ${D.hist.length?`<div class="tw"><table><tr><th>Mês</th><th>Campanhas</th><th>Tráfego</th><th>Conversões</th><th>Receita</th><th>Situação</th></tr>${D.hist.map(h=>{const s=classify(agg(k,[h.m]),1);return `<tr class="s_${s}"><td>${mLabel(h.m)}</td><td class="num">${h.nc}</td><td class="num">${int(h.cl)}</td><td class="num">${int(h.cv)}</td><td class="num">${brl(h.com)}</td><td>${SIT[s].l}</td></tr>`;}).join('')}</table></div>`:'<p class="help">Sem histórico.</p>'}
-  <h3>🕒 Linha do tempo</h3>${D.tl.length?`<div class="tl">${[...D.tl].reverse().map(m=>`<div class="m"><h4>${mLabel(m.m)} — ${int(m.cl)} cliques · ${brl(m.com)}</h4>${m.items.length?m.items.map(e=>`<div class="ev">${pill(e.ev,EVC[e.ev])}<b>${esc(e.nome)}</b>${e.cl!=null?` — ${int(e.cl)} cliques · ${brl(e.com)}`:''}</div>`).join(''):'<div class="ev help">Sem campanhas neste mês.</div>'}</div>`).join('')}</div>`:'<p class="help">Sem registros.</p>'}</div>`;
+  <h3>🕒 Linha do tempo</h3>${D.tl.length?`<div class="tl">${[...D.tl].reverse().map(m=>`<div class="m"><h4>${mLabel(m.m)} — ${int(m.cl)} cliques · ${brl(m.com)}</h4>${m.items.length?m.items.map(e=>`<div class="ev">${pill(e.ev,EVC[e.ev])}<b>${esc(e.nome)}</b>${e.cl!=null?` — ${int(e.cl)} cliques · ${brl(e.com)}`:''}</div>`).join(''):'<div class="ev help">Sem campanhas neste mês.</div>'}</div>`).join('')}</div>`:'<p class="help">Sem registros.</p>'}</div>`};
 }
 async function saveContact(){S.contacts[CUR]={email:norm($('#cEmail').value),telefone:norm($('#cTel').value)};await saveKey('contacts');$('#cMsg').innerHTML='<span class="tag sim">✔ Salvo</span>';}
-function dlAff(){
+function dlAff(){withMode(AFFMODE,dlAff2);}
+function dlAff2(){
   const k=CUR,f=info(k),D=affData(k);
   const tl=[];D.tl.forEach(m=>m.items.forEach(e=>tl.push({c:[mLabel(m.m),e.nome,e.ev,e.cl??'',e.com??'']})));
   downloadXlsx([
@@ -713,20 +756,24 @@ function dlAff(){
 }
 
 /* ================= AFILIADOS DE APOSTAS ================= */
-function apostasRows(ms){return Object.keys(S.affiliates).filter(isGambling).map(k=>({k,nome:affName(k),login:info(k).login,com:agg(k,ms).com})).sort((a,b)=>b.com-a.com);}
+function apostasRows(ms){return withMode(true,()=>scopeKeys(ms).map(k=>{const r=agg(k,ms);return {k,nome:affName(k),login:info(k).login,com:r.com,cl:r.cl,cv:r.cv,r};}).sort((a,b)=>b.com-a.com));}
 let APROWS=[];
 function viewApostas(){
   const ms=selMonths(),L=APROWS=apostasRows(ms),tot=sum(L,x=>x.com);
-  app.innerHTML=`<div class="card"><h2>🎰 Afiliados de Apostas</h2><p class="help">Afiliados com a TAG <b>Gambling - BR</b> em Meus Afiliados.</p>${monthPicker('viewApostas')}
+  app.innerHTML=`<div class="card"><h2>🎰 Afiliados de Apostas</h2><p class="help">Afiliados com a TAG <b>Betting/Gambling - BR</b> em Meus Afiliados. O registro completo de cada um fica aqui — clique no afiliado para ver tudo. Eles não aparecem nos outros relatórios, a não ser que também rodem campanhas que não são de apostas.</p>${monthPicker('viewApostas')}
   ${L.length?`<div class="kv"><div><b>Afiliados de apostas</b>${int(L.length)}</div><div><b>Receita total — ${periodLabel(ms)}</b><span style="font-size:22px;font-weight:700">${brl(tot)}</span></div></div>
   <div class="row mt"><button class="sec" onclick="dlApostas()">⬇ Baixar Excel</button></div>
-  <div class="tw mt"><table><tr><th>Afiliado</th><th>Receita</th></tr>${L.map((x,i)=>`<tr class="click" onclick="openAff(APROWS[${i}].k)"><td>${esc(x.nome)}</td><td class="num">${brl(x.com)}</td></tr>`).join('')}<tr class="grand"><td>TOTAL GERAL</td><td class="num">${brl(tot)}</td></tr></table></div>`
-  :`<div class="msg aviso">Nenhum afiliado com a TAG Gambling - BR. Confira se a coluna <b>TAG</b> foi escolhida ao importar Meus Afiliados. Pode importar o arquivo de novo: os afiliados que já existem recebem a TAG.</div>`}</div>`;
+  <div class="tw mt"><table><tr><th>Afiliado</th><th>Receita</th></tr>${L.map((x,i)=>`<tr class="click" onclick="openAff(APROWS[${i}].k,true)"><td>${esc(x.nome)}</td><td class="num">${brl(x.com)}</td></tr>`).join('')}<tr class="grand"><td>TOTAL GERAL</td><td class="num">${brl(tot)}</td></tr></table></div>`
+  :`<div class="msg aviso">Nenhum afiliado com a TAG Betting/Gambling - BR. Confira se a coluna <b>TAG</b> foi escolhida ao importar Meus Afiliados. Pode importar o arquivo de novo: os afiliados que já existem recebem a TAG.</div>`}</div>`;
 }
-function dlApostas(){const ms=selMonths(),L=apostasRows(ms);downloadXlsx([{name:'Afiliados de Apostas',cols:[{h:'Afiliado',w:34},{h:'Receita (R$)',t:'money',w:18}],rows:[...L.map(x=>({c:[x.nome,x.com]})),{c:['TOTAL GERAL',sum(L,x=>x.com)],cls:'grand'}]}],`Afiliados_Apostas_${ms[0]}_a_${ms[ms.length-1]}.xlsx`);}
+function dlApostas(){const ms=selMonths(),L=apostasRows(ms);
+  const det=withMode(true,()=>{const out=[];for(const x of L)for(const m of ms){const b=(idx().aff[x.k]||{})[m];if(!b)continue;
+    out.push({c:[mLabel(m),x.nome,x.login,[...new Set([...b.conn,...Object.keys(b.stat)])].map(campName).join(', '),b.cl,b.cv,b.com]});}return out;});
+  downloadXlsx([{name:'Afiliados de Apostas',cols:[{h:'Afiliado',w:34},{h:'Receita (R$)',t:'money',w:18}],rows:[...L.map(x=>({c:[x.nome,x.com]})),{c:['TOTAL GERAL',sum(L,x=>x.com)],cls:'grand'}]},
+    {name:'Detalhe por mês',cols:[{h:'Mês',w:10},{h:'Afiliado',w:30},{h:'Login',w:20},{h:'Campanhas',w:50},{h:'Tráfego',t:'int',w:12},{h:'Conversões',t:'int',w:11},{h:'Receita (R$)',t:'money',w:15}],rows:det}],`Afiliados_Apostas_${ms[0]}_a_${ms[ms.length-1]}.xlsx`);}
 
 /* ================= RELATÓRIOS ================= */
-const sortedBase=()=>Object.keys(S.affiliates).sort((a,b)=>affName(a).localeCompare(affName(b),'pt-BR'));
+const sortedBase=()=>scopeKeys(selMonths());
 const SIT_LEG=()=>SIT_ORDER.map(s=>({cls:'s_'+s,l:SIT[s].l,c:SIT[s].c}));
 const CAMP_LEG=[{cls:'ok',l:'Com tráfego e conversões',c:'var(--verde)'},{cls:'warn',l:'Com tráfego, sem conversões',c:'var(--amarelo)'},{cls:'bad',l:'Sem tráfego',c:'var(--vermelho)'},{cls:'none',l:'Em execução, sem registro / estatística sem campanha',c:'var(--azulc)'}];
 function rep1(ms){
@@ -869,6 +916,15 @@ function migrate(){
     for(const r of vals(M.stats))if(!r.imp){r.imp='legacy-stats';leg.stats++;}
   }
   for(const t in leg)if(leg[t]&&!S.meta.log.some(e=>e.id==='legacy-'+t))S.meta.log.push({id:'legacy-'+t,quando:new Date().toISOString(),tipo:t,arquivo:'Importações feitas antes desta versão',meses:'',novos:leg[t],atual:0,exist:0,ign:0,fora:0});
+  // corrige campanhas que entraram como número/data (ex.: 46357 = 01/12/2026)
+  const bad=n=>/^\s*[\d.,\/\-]+\s*$/.test(String(n??''));
+  for(const M of Object.values(S.months)){
+    if(M.running)for(const [rk,r] of Object.entries(M.running))if(bad(r.campanha))delete M.running[rk];
+    if(M.stats)for(const [rk,r] of Object.entries(M.stats))if(r.campKey&&bad(r.campanha)){
+      delete M.stats[rk];const nk=r.loginKey+'||||'+(r.data||''),o=M.stats[nk];
+      if(o){o.cliques+=r.cliques;o.conv+=r.conv;o.com=Math.round((o.com+r.com)*100)/100;}else M.stats[nk]={...r,campKey:'',campanha:SEMCAMP};}
+  }
+  for(const [ck,c] of Object.entries(S.campaigns))if(bad(c.nome))delete S.campaigns[ck];
   if(Object.keys(S.affiliates).length)purgeOrphans();
   invalidate();
 }
