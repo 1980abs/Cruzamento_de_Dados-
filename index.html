@@ -164,7 +164,8 @@ function info(k){
   return {login:b.login||k,nome:b.nome||'',tag:b.tag||'',seg:b.segmento||'',email:c.email||b.email||'',tel:c.telefone||b.telefone||''};
 }
 const GTAG_RE=/(betting\s*\/\s*)?gambl\w*\s*-\s*br|betting\s*-\s*br/i;
-const isGambling=k=>{const a=S.affiliates[k];return !!a&&(a.gamb===true||GTAG_RE.test((a.tag||'')+' '+(a.segmento||'')));};
+const tagGambling=k=>{const a=S.affiliates[k];return !!a&&(a.gamb===true||GTAG_RE.test((a.tag||'')+' '+(a.segmento||'')));};
+const isGambling=k=>{if(!IDXS)buildAll();return !!IDXS.G[k];};
 const affName=k=>info(k).nome||info(k).login;
 const sum=(arr,f)=>arr.reduce((s,x)=>s+(+f(x)||0),0);
 function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=Math.floor(s.length/2);return s.length%2?s[h]:(s[h-1]+s[h])/2;}
@@ -206,13 +207,18 @@ function trend(k,ms){
   if(pct>=q)return {k:'cresceu',t:`Cresceu ${Math.round(pct)}% ${base}`,pct};
   return {k:'estavel',t:'Estável',pct};
 }
+function tagWarn(){
+  const A=Object.values(S.affiliates);if(!A.length)return '';
+  if(!A.some(a=>'gamb' in a))return `<div class="msg erro">⚠ <b>Importe o arquivo Meus Afiliados novamente.</b> Ele ainda não foi importado depois da correção da TAG, então o sistema não sabe quais afiliados são de apostas (TAG Betting/Gambling - BR). Nada é duplicado. <button class="mini" onclick="go('imp-base')">Importar agora</button></div>`;
+  return '';
+}
 const pill=(txt,c)=>`<span class="pill" style="background:${c}">${esc(txt)}</span>`;
 
 /* ================= ÍNDICE (cruzamento das 3 bases) =================
    Dois modos: GERAL (relação e relatórios) e APOSTAS (tela de apostas e afiliados de apostas).
    No modo geral, afiliado de apostas só entra com campanhas que NÃO são de apostas. */
 let IDXS=null,FULL=false;const invalidate=()=>{IDXS=null;};
-const GAMB_RE=/aposta|gambl|betting|cassino|casino|bingo|slot|poker|loteria|(^|[^a-z])bet|bet($|[^a-z])/;
+const GAMB_RE=/aposta|gambl|betting|cassino|casino|bingo|slot|poker|loteria|lotter|sorte|jackpot|roleta|aviator|tigrinho|blaze|(^|[^a-z])kto([^a-z]|$)|(^|[^a-z])bet|bet($|[^a-z])/;
 function runningFor(m){
   if(S.months[m]&&S.months[m].running)return vals(S.months[m].running);
   const rm=Object.keys(S.months).filter(x=>S.months[x].running).sort();if(!rm.length)return [];
@@ -231,20 +237,28 @@ function buildIdx(useRec){
   return {aff,campAff,cache:{},pd:{},ctx:{},keys:{}};
 }
 function buildAll(){
-  const base=S.affiliates,G={};for(const k in base)G[k]=isGambling(k);
-  // campanha de apostas: segmento de apostas; ou nome de apostas; ou rodada só por afiliados de apostas
-  const runners={};
-  for(const M of Object.values(S.months))for(const r of [...vals(M.running),...vals(M.stats)])if(base[r.loginKey]&&r.campKey)(runners[r.campKey]=runners[r.campKey]||new Set()).add(r.loginKey);
-  const GC={};
+  const base=S.affiliates,G0={};for(const k in base)G0[k]=tagGambling(k);
+  /* CAMPANHA DE APOSTAS, nesta ordem:
+     1) marcação manual em "Cadastrar Campanhas" (Sim/Não)
+     2) segmento da campanha (ex.: Apostas)
+     3) nome da campanha (bet, aposta, cassino, kto, blaze, sorte...)
+     4) metade ou mais dos afiliados que rodam a campanha têm a TAG de apostas */
+  const runners={},affC={};
+  for(const M of Object.values(S.months))for(const r of [...vals(M.running),...vals(M.stats)])if(base[r.loginKey]&&r.campKey){(runners[r.campKey]=runners[r.campKey]||new Set()).add(r.loginKey);(affC[r.loginKey]=affC[r.loginKey]||new Set()).add(r.campKey);}
+  const GC={},GCwhy={};
   for(const ck of new Set([...Object.keys(runners),...Object.keys(S.campaigns)])){
-    const seg=campSeg(ck);
-    if(seg)GC[ck]=GAMB_RE.test(hnorm(seg));
-    else if(GAMB_RE.test(hnorm(campName(ck))))GC[ck]=true;
-    else{const rs=runners[ck];GC[ck]=!!rs&&rs.size>0&&[...rs].every(k=>G[k]);}
+    const c=S.campaigns[ck]||{},seg=c.segmento||'';
+    if(c.apostas===true||c.apostas===false){GC[ck]=c.apostas;GCwhy[ck]='Marcação manual';}
+    else if(seg){GC[ck]=GAMB_RE.test(hnorm(seg));GCwhy[ck]='Pelo segmento';}
+    else if(GAMB_RE.test(hnorm(campName(ck)))){GC[ck]=true;GCwhy[ck]='Pelo nome';}
+    else{const rs=[...(runners[ck]||[])],g=rs.filter(k=>G0[k]).length;GC[ck]=rs.length>0&&g/rs.length>=0.5;GCwhy[ck]=GC[ck]?`${g} de ${rs.length} afiliados que rodam são de apostas`:'Automático';}
   }
-  IDXS={G,GC,
+  // AFILIADO DE APOSTAS: tem a TAG, ou todas as campanhas dele são de apostas
+  const G={};for(const k in base){const cs=[...(affC[k]||[])];G[k]=G0[k]||(cs.length>0&&cs.every(ck=>GC[ck]));}
+  IDXS={G,G0,GC,GCwhy,
     full:buildIdx(r=>!!base[r.loginKey]),
-    gen:buildIdx(r=>!!base[r.loginKey]&&(!G[r.loginKey]||(r.campKey!==''&&!GC[r.campKey])))};
+    // modo geral: nenhuma campanha de apostas, de nenhum afiliado; afiliado de apostas só com campanha identificada que não é de apostas
+    gen:buildIdx(r=>!!base[r.loginKey]&&!GC[r.campKey]&&(!G[r.loginKey]||r.campKey!==''))};
 }
 function idx(){if(!IDXS)buildAll();return FULL?IDXS.full:IDXS.gen;}
 const isGambCamp=ck=>{if(!IDXS)buildAll();return !!IDXS.GC[ck];};
@@ -394,7 +408,7 @@ function viewHome(){
   const nC=Object.keys(S.campaigns).length,semSeg=Object.values(S.campaigns).filter(c=>!c.segmento).length;
   const nG=Object.keys(S.affiliates).filter(isGambling).length;
   const o=(v,n,t,d)=>`<button class="opt" onclick="go('${v}')"><h3><span class="n">${n}</span>${t}</h3><p>${esc(d)}</p></button>`;
-  app.innerHTML=`<div class="grid">
+  app.innerHTML=`${tagWarn()}<div class="grid">
   <div class="sec-t">Importar bases</div>
   ${o('imp-base',1,'Importar Meus Afiliados',nBase?`${int(nBase)} afiliados da sua gestão`:'Importe primeiro — é a base de referência')}
   ${o('imp-running',2,'Importar Campanhas Conectadas',runM.length?'Meses: '+runM.join(', '):'Nenhum mês importado ainda')}
@@ -591,7 +605,7 @@ async function delImport(id){
 }
 
 /* ================= CAMPANHAS E SEGMENTOS ================= */
-let CF={q:'',sem:false},CAMP_LIST=[];
+let CF={q:'',sem:false,ap:''},CAMP_LIST=[];
 const segOpts=sel=>`<option value="">(sem segmento)</option>`+[...S.segments].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
 function viewCamps(){
   app.innerHTML=`<div class="card"><h2>Segmentos</h2>
@@ -599,7 +613,10 @@ function viewCamps(){
   <div class="card mt"><h2>Campanhas</h2><p class="help">As campanhas das planilhas entram aqui automaticamente. O segmento ajuda o sistema a recomendar campanhas compatíveis com cada afiliado.</p>
   <div class="row"><input id="newCamp" placeholder="Nome da nova campanha" style="min-width:260px"><select id="newCampSeg">${segOpts('')}</select><button onclick="addCamp()">+ Cadastrar campanha</button></div>
   <div class="row mt"><input placeholder="🔍 Filtrar campanha" value="${esc(CF.q)}" oninput="CF.q=this.value;renderCampTable()" style="min-width:260px">
-  <label><input type="checkbox" ${CF.sem?'checked':''} onchange="CF.sem=this.checked;renderCampTable()"> Mostrar só as sem segmento</label></div>
+  <label><input type="checkbox" ${CF.sem?'checked':''} onchange="CF.sem=this.checked;renderCampTable()"> Mostrar só as sem segmento</label>
+  <select onchange="CF.ap=this.value;renderCampTable()"><option value="">Apostas: todas</option><option value="sim" ${CF.ap==='sim'?'selected':''}>🎰 Só campanhas de apostas</option><option value="nao" ${CF.ap==='nao'?'selected':''}>Só campanhas que não são de apostas</option></select></div>
+  <div class="msg aviso mt">🎰 <b>Campanhas de apostas</b> ficam só na tela Afiliados de Apostas — não aparecem em relatórios, recomendações nem na Relação de Afiliados. O sistema identifica sozinho (pelo nome, pelo segmento, ou quando metade ou mais de quem roda tem a TAG de apostas). Se alguma estiver errada, corrija na coluna “Apostas?”.</div>
+  <div class="row mt"><span>Marcar todas as campanhas listadas como:</span><select id="bulkAp"><option value="auto">Automático</option><option value="sim">🎰 Apostas</option><option value="nao">Não é apostas</option></select><button class="sec" onclick="bulkAp()">Aplicar</button></div>
   <div class="row mt"><span>Definir o mesmo segmento para todas as campanhas listadas:</span><select id="bulkSeg">${segOpts('')}</select><button class="sec" onclick="bulkSeg()">Aplicar</button></div>
   <div id="campTable" class="mt"></div></div>`;
   renderSegList();renderCampTable();
@@ -609,19 +626,24 @@ function renderSegList(){
 }
 function filteredCamps(){
   const q=hnorm(CF.q);
-  return Object.entries(S.campaigns).filter(([k,c])=>(!q||hnorm(c.nome).includes(q))&&(!CF.sem||!c.segmento)).sort((a,b)=>a[1].nome.localeCompare(b[1].nome,'pt-BR'));
+  return Object.entries(S.campaigns).filter(([k,c])=>(!q||hnorm(c.nome).includes(q))&&(!CF.sem||!c.segmento)&&(!CF.ap||(CF.ap==='sim')===isGambCamp(k))).sort((a,b)=>a[1].nome.localeCompare(b[1].nome,'pt-BR'));
 }
 function renderCampTable(){
   CAMP_LIST=filteredCamps();const lim=1500;
-  $('#campTable').innerHTML=CAMP_LIST.length?`<p class="help">${int(CAMP_LIST.length)} campanhas${CAMP_LIST.length>lim?` (mostrando ${lim}; use o filtro)`:''}</p><div class="tw"><table><tr><th>Campanha</th><th>Segmento</th><th></th></tr>${CAMP_LIST.slice(0,lim).map(([k,c],i)=>`<tr><td>${esc(c.nome)}</td><td><select onchange="setCampSeg(${i},this.value)">${segOpts(c.segmento)}</select></td><td><button class="mini sec" onclick="delCamp(${i})">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="help">Nenhuma campanha encontrada.</p>';
+  const apSel=(k,c)=>{const v=c.apostas===true?'sim':c.apostas===false?'nao':'auto',g=isGambCamp(k);
+    return `<select onchange="setCampAp(${'${i}'},this.value)"><option value="auto" ${v==='auto'?'selected':''}>Automático (${g?'🎰 Sim':'Não'})</option><option value="sim" ${v==='sim'?'selected':''}>🎰 Sim</option><option value="nao" ${v==='nao'?'selected':''}>Não</option></select>`;};
+  $('#campTable').innerHTML=CAMP_LIST.length?`<p class="help">${int(CAMP_LIST.length)} campanhas · ${int(CAMP_LIST.filter(([k])=>isGambCamp(k)).length)} de apostas${CAMP_LIST.length>lim?` (mostrando ${lim}; use o filtro)`:''}</p><div class="tw"><table><tr><th>Campanha</th><th>Segmento</th><th>Apostas?</th><th>Como foi identificada</th><th></th></tr>${CAMP_LIST.slice(0,lim).map(([k,c],i)=>`<tr${isGambCamp(k)?' style="background:#fff3e0"':''}><td>${isGambCamp(k)?'🎰 ':''}${esc(c.nome)}</td><td><select onchange="setCampSeg(${i},this.value)">${segOpts(c.segmento)}</select></td><td>${apSel(k,c).replace('${i}',i)}</td><td><small>${esc(IDXS.GCwhy[k]||'')}</small></td><td><button class="mini sec" onclick="delCamp(${i})">Excluir</button></td></tr>`).join('')}</table></div>`:'<p class="help">Nenhuma campanha encontrada.</p>';
 }
+async function setCampAp(i,v){const c=CAMP_LIST[i][1];if(v==='auto')delete c.apostas;else c.apostas=v==='sim';await saveAll();renderCampTable();}
+async function bulkAp(){const v=$('#bulkAp').value,list=filteredCamps();if(!list.length)return;if(!confirm(`Marcar ${list.length} campanhas listadas como "${v==='auto'?'Automático':v==='sim'?'Apostas':'Não é apostas'}"?`))return;
+  list.forEach(([k,c])=>{if(v==='auto')delete c.apostas;else c.apostas=v==='sim';});await saveAll();renderCampTable();}
 async function addSeg(){const v=norm($('#newSeg').value);if(!v)return;if(S.segments.some(s=>keyOf(s)===keyOf(v)))return alert('Esse segmento já existe.');S.segments.push(v);await saveAll();viewCamps();}
 async function renSeg(i){const old=S.segments[i],v=norm(prompt('Novo nome do segmento:',old)||'');if(!v||v===old)return;S.segments[i]=v;Object.values(S.campaigns).forEach(c=>{if(c.segmento===old)c.segmento=v;});await saveAll();viewCamps();}
 async function delSeg(i){const s=S.segments[i],n=Object.values(S.campaigns).filter(c=>c.segmento===s).length;
   if(!confirm(`Excluir o segmento "${s}"?`+(n?`\n${n} campanhas vão ficar sem segmento.`:'')))return;
   S.segments.splice(i,1);Object.values(S.campaigns).forEach(c=>{if(c.segmento===s)c.segmento='';});await saveAll();viewCamps();}
 async function addCamp(){const v=norm($('#newCamp').value);if(!v)return;const k=keyOf(v);if(S.campaigns[k])return alert('Essa campanha já está cadastrada.');S.campaigns[k]={nome:v,segmento:$('#newCampSeg').value};await saveAll();viewCamps();}
-async function setCampSeg(i,v){CAMP_LIST[i][1].segmento=v;await saveAll();}
+async function setCampSeg(i,v){CAMP_LIST[i][1].segmento=v;await saveAll();renderCampTable();}
 async function delCamp(i){const [k,c]=CAMP_LIST[i];if(!confirm(`Excluir a campanha "${c.nome}" do cadastro?`))return;delete S.campaigns[k];await saveAll();renderCampTable();}
 async function bulkSeg(){const v=$('#bulkSeg').value,list=filteredCamps();if(!list.length)return;if(!confirm(`Definir o segmento "${v||'(sem segmento)'}" para ${list.length} campanhas listadas?`))return;list.forEach(([k,c])=>c.segmento=v);await saveAll();renderCampTable();}
 
@@ -648,7 +670,7 @@ function viewList(){
   const ms=selMonths();LALL=listData(ms);
   const base=LALL,nG=LALL.filter(x=>x.g).length;
   const cnt={},tcnt={};base.forEach(x=>{cnt[x.sit]=(cnt[x.sit]||0)+1;tcnt[x.t.k]=(tcnt[x.t.k]||0)+1;});
-  app.innerHTML=`<div class="card"><h2>Relação de Afiliados</h2>${monthPicker('viewList')}
+  app.innerHTML=`<div class="card"><h2>Relação de Afiliados</h2>${tagWarn()}${monthPicker('viewList')}
   <p class="help">Clique em uma situação para listar só esses afiliados. Clique de novo para ver todos. Afiliados de apostas ficam na tela própria${nG?` — ${int(nG)} aparecem aqui (🎰) só porque também rodam campanhas que não são de apostas`:''}.</p>
   <div class="sumcards">${SIT_ORDER.map(s=>`<button class="sc ${LF.sit===s?'on':''}" style="border-left:7px solid ${SIT[s].c}" onclick="LF.sit=LF.sit==='${s}'?'':'${s}';viewList()"><b>${int(cnt[s]||0)}</b>${SIT[s].l}</button>`).join('')}</div>
   <div class="row"><input id="lq" placeholder="🔍 Pesquisar afiliado por nome ou login" value="${esc(LF.q)}" style="flex:1;min-width:260px;font-size:16px" oninput="LF.q=this.value;LF.lim=200;renderList()">
@@ -765,7 +787,7 @@ function apostasRows(ms){return withMode(true,()=>scopeKeys(ms).map(k=>{const r=
 let APROWS=[];
 function viewApostas(){
   const ms=selMonths(),L=APROWS=apostasRows(ms),tot=sum(L,x=>x.com);
-  app.innerHTML=`<div class="card"><h2>🎰 Afiliados de Apostas</h2><p class="help">Afiliados com a TAG <b>Betting/Gambling - BR</b> em Meus Afiliados. O registro completo de cada um fica aqui — clique no afiliado para ver tudo. Eles não aparecem nos outros relatórios, a não ser que também rodem campanhas que não são de apostas.</p>${monthPicker('viewApostas')}
+  app.innerHTML=`<div class="card"><h2>🎰 Afiliados de Apostas</h2>${tagWarn()}<p class="help">Afiliados com a TAG <b>Betting/Gambling - BR</b> em Meus Afiliados. O registro completo de cada um fica aqui — clique no afiliado para ver tudo. Eles não aparecem nos outros relatórios, a não ser que também rodem campanhas que não são de apostas.</p>${monthPicker('viewApostas')}
   ${L.length?`<div class="kv"><div><b>Afiliados de apostas</b>${int(L.length)}</div><div><b>Receita total — ${periodLabel(ms)}</b><span style="font-size:22px;font-weight:700">${brl(tot)}</span></div></div>
   <div class="row mt"><button class="sec" onclick="dlApostas()">⬇ Baixar Excel</button></div>
   <div class="tw mt"><table><tr><th>Afiliado</th><th>Receita</th></tr>${L.map((x,i)=>`<tr class="click" onclick="openAff(APROWS[${i}].k,true)"><td>${esc(x.nome)}</td><td class="num">${brl(x.com)}</td></tr>`).join('')}<tr class="grand"><td>TOTAL GERAL</td><td class="num">${brl(tot)}</td></tr></table></div>`
@@ -850,7 +872,7 @@ const REPORTS=[
 let RCUR=null,RFIL={};
 function viewReports(){
   if(!allMonths().length)return noData('Gerar Relatórios');
-  app.innerHTML=`<div class="card"><h2>Gerar Relatórios</h2>${monthPicker('viewReports')}
+  app.innerHTML=`<div class="card"><h2>Gerar Relatórios</h2>${tagWarn()}${monthPicker('viewReports')}
   <div class="grid">${REPORTS.map((r,i)=>`<div class="card"><h3 style="margin-top:0">${r.title}</h3><p class="help">${r.desc}</p><div class="row"><button class="sec" onclick="showReport(${i})">👁 Ver na tela</button><button onclick="dlReport(${i})">⬇ Baixar Excel</button></div></div>`).join('')}</div>
   <div class="row mt"><button onclick="dlAll()">⬇ Baixar os 4 relatórios em um só arquivo</button></div>${critBox('viewReports')}</div><div id="repOut"></div>`;
 }
@@ -879,11 +901,11 @@ async function dlAll(){const ms=selMonths(),sheets=[];for(let i=0;i<REPORTS.leng
 /* ================= HISTÓRICO DE RECOMENDAÇÕES ================= */
 let RQ='';
 function viewRecLog(){
-  app.innerHTML=`<div class="card"><h2>Histórico de Recomendações</h2><p class="help">Cada campanha recomendada fica registrada com a data, o afiliado e a campanha (uma vez por dia para cada afiliado × campanha).</p>
+  app.innerHTML=`<div class="card"><h2>Histórico de Recomendações</h2>${tagWarn()}<p class="help">Cada campanha recomendada fica registrada com a data, o afiliado e a campanha (uma vez por dia para cada afiliado × campanha).</p>
   <div class="row"><input placeholder="🔍 Filtrar por afiliado, campanha ou data" value="${esc(RQ)}" oninput="RQ=this.value;renderRecLog()" style="flex:1;min-width:260px"><button class="sec" onclick="dlRecLog()">⬇ Baixar Excel</button></div><div id="rl" class="mt"></div></div>`;
   renderRecLog();
 }
-function recLogRows(){const q=hnorm(RQ);return [...S.recLog].reverse().filter(r=>!q||hnorm(r.login+' '+r.nome+' '+r.campanha+' '+r.data.split('-').reverse().join('/')).includes(q));}
+function recLogRows(){const q=hnorm(RQ);return [...S.recLog].reverse().filter(r=>!isGambling(r.loginKey)&&!isGambCamp(r.ck)).filter(r=>!q||hnorm(r.login+' '+r.nome+' '+r.campanha+' '+r.data.split('-').reverse().join('/')).includes(q));}
 function renderRecLog(){
   const L=recLogRows();
   $('#rl').innerHTML=L.length?`<p class="help">${int(L.length)} registro(s)${L.length>1000?' — mostrando 1.000':''}</p><div class="tw"><table><tr><th>Data</th><th>Afiliado</th><th>Login</th><th>Campanha recomendada</th><th>Segmento</th><th>Período analisado</th><th>Motivo</th></tr>${L.slice(0,1000).map(r=>`<tr><td>${r.data.split('-').reverse().join('/')}</td><td>${esc(r.nome)}</td><td>${esc(r.login)}</td><td><b>${esc(r.campanha)}</b></td><td>${esc(r.segmento)}</td><td>${esc(r.periodo)}</td><td><small>${esc(r.motivo)}</small></td></tr>`).join('')}</table></div>`:'<p class="help">Nenhuma recomendação registrada ainda. Elas são registradas ao abrir um afiliado ou gerar o Relatório 3.</p>';
